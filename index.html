@@ -1,0 +1,993 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temperament Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{
+  --bg:#EDF0F3; --panel:#F8FAFB; --sunk:#E4E9EE; --ink:#18212C; --muted:#5B6776; --line:#CDD4DC;
+  --accent:#0E6F6C; --accent-soft:#D3E9E7; --bcol:#7A4FB5;
+  --sharp:#B8680C; --flat:#2F55C7; --good:#2E7D4F; --bad:#C8382F;
+  --white-key:#FDFEFE; --black-key:#1C232C; --key-down:#9FD3CF;
+  --display:"Familjen Grotesk",system-ui,sans-serif;
+  --body:"Atkinson Hyperlegible",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#11161C; --panel:#18202A; --sunk:#0E1318; --ink:#E4EAF0; --muted:#94A1B0; --line:#2C3744;
+    --accent:#4FC2BC; --accent-soft:#16373A; --bcol:#B591EA;
+    --sharp:#EBA24A; --flat:#7F9CF5; --good:#5CC48A; --bad:#F0736A;
+    --white-key:#DDE3E8; --black-key:#0A0E12; --key-down:#4FC2BC;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#11161C; --panel:#18202A; --sunk:#0E1318; --ink:#E4EAF0; --muted:#94A1B0; --line:#2C3744;
+  --accent:#4FC2BC; --accent-soft:#16373A; --bcol:#B591EA;
+  --sharp:#EBA24A; --flat:#7F9CF5; --good:#5CC48A; --bad:#F0736A;
+  --white-key:#DDE3E8; --black-key:#0A0E12; --key-down:#4FC2BC;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;padding-inline:16px;padding-block:24px 56px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,5vw,42px);letter-spacing:-.02em;margin:0;line-height:1.1}
+header p{margin:6px 0 0;color:var(--muted);max-width:75ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700;margin-bottom:6px}
+.desc{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.4}
+h2{font-family:var(--display);font-size:18px;margin:0 0 10px;font-weight:700}
+select,input[type=number],input[type=text],textarea{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 9px;width:100%}
+textarea{font-family:var(--mono);font-size:13px;resize:vertical;line-height:1.5}
+button{font:inherit}
+.btn{font-size:13.5px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:7px 12px;border-radius:7px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--panel);border-color:var(--accent);font-weight:700}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px 20px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.seg button{border:0;background:transparent;color:var(--ink);padding:7px 13px;cursor:pointer;border-right:1px solid var(--line);font-size:14px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--panel);font-weight:700}
+.switch{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch .track{flex:none;width:40px;height:22px;border-radius:11px;background:var(--line);position:relative;transition:background .15s}
+.switch .track::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--panel);transition:left .15s}
+.switch input:checked + .track{background:var(--accent)}
+.switch input:checked + .track::after{left:21px}
+.switch input:focus-visible + .track{outline:2px solid var(--accent);outline-offset:2px}
+
+.main{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:14px 24px;align-items:start}
+.note-big{font-family:var(--display);font-size:58px;font-weight:700;line-height:1}
+.note-big small{font-size:22px;color:var(--muted);margin-left:2px}
+.step-lbl{font-family:var(--mono);font-size:13px;color:var(--muted);margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}
+.stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.stat .v{font-family:var(--mono);font-size:16px;font-variant-numeric:tabular-nums}
+.meter{grid-column:1/-1}
+.meter-track{position:relative;height:34px;border-radius:6px;border:1px solid var(--line);background:linear-gradient(90deg,color-mix(in srgb,var(--flat) 20%,transparent),transparent 50%,color-mix(in srgb,var(--sharp) 20%,transparent))}
+.meter-track .tick{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.meter-track .tick.zero{background:var(--ink);width:2px}
+.meter-track .tl{position:absolute;bottom:-19px;transform:translateX(-50%);font-family:var(--mono);font-size:11px;color:var(--muted)}
+.needle{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:2px;background:var(--accent);transition:left .25s cubic-bezier(.2,.8,.2,1)}
+.caption{margin-top:26px;font-size:13px;color:var(--muted)}
+.held{grid-column:1/-1;font-family:var(--mono);font-size:12.5px;background:var(--sunk);border-radius:7px;padding:8px 10px;min-height:36px;color:var(--ink)}
+.held .adj{color:var(--accent);font-weight:600}
+.spec-wrap{display:flex;flex-direction:column;gap:8px;height:100%}
+#spec{width:100%;height:260px;display:block;border-radius:7px;background:var(--sunk)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+.kb-scroll{overflow-x:auto;padding-bottom:6px}
+.kb{position:relative;min-width:680px;height:190px;display:flex;user-select:none;touch-action:none}
+.wk{flex:1;background:var(--white-key);border:1px solid var(--line);border-top:0;border-radius:0 0 6px 6px;margin-right:-1px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:7px;gap:1px;cursor:pointer;color:#18212C}
+.bk{position:absolute;top:0;height:60%;background:var(--black-key);border-radius:0 0 5px 5px;z-index:2;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:6px;color:#E4EAF0}
+.lin{display:flex;gap:3px;min-width:max-content;user-select:none;touch-action:none}
+.lk{width:46px;height:160px;border:1px solid var(--line);border-top:0;border-radius:0 0 6px 6px;background:var(--white-key);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:7px;gap:1px;cursor:pointer;color:#18212C}
+.lk.period{box-shadow:inset 0 4px 0 #0E6F6C}
+.wk.down,.bk.down,.lk.down{background:var(--key-down);color:#0B1A1A}
+.kname{font-family:var(--display);font-weight:700;font-size:13px}
+.ksub{font-size:10.5px;opacity:.75}
+.kc{font-family:var(--mono);font-size:10px}
+.wk .kc.pos,.lk .kc.pos{color:#9A5507} .wk .kc.neg,.lk .kc.neg{color:#2A4BB0}
+.bk .kc.pos{color:#F2B870} .bk .kc.neg{color:#A6BBFA}
+.khint{font-family:var(--mono);font-size:10px;opacity:.45}
+.kb-note{font-size:13px;color:var(--muted);margin-top:8px}
+
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin:-4px 0 12px}
+.tabs button{border:0;background:transparent;color:var(--muted);padding:8px 12px;cursor:pointer;font-size:14px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:700}
+.view-cap{font-size:13.5px;color:var(--muted);margin:0 0 10px;max-width:90ch}
+.metrics{display:flex;flex-wrap:wrap;gap:8px 22px;margin-bottom:12px}
+.metric .k{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.metric .v{font-family:var(--mono);font-size:18px;font-variant-numeric:tabular-nums}
+.metric .v small{font-size:12px;color:var(--muted)}
+.svg-scroll{overflow-x:auto}
+.svg-scroll svg{min-width:560px;display:block}
+svg text{font-family:var(--mono);font-size:11px;fill:var(--muted)}
+svg text.ink{fill:var(--ink)} svg text.acc{fill:var(--accent)} svg text.big{font-size:13px}
+svg .clickable{cursor:crosshair}
+.empty{color:var(--muted);font-size:14px;padding:20px 0}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;position:sticky;top:0;background:var(--panel)}
+td:first-child,th:first-child{text-align:left}
+td{font-family:var(--mono)}
+.tbl-scroll{overflow:auto;max-height:440px}
+.mx td.cell{cursor:pointer;text-align:center;min-width:62px}
+.mx td.cell:hover{outline:2px solid var(--accent);outline-offset:-2px}
+
+.lower{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.sliders{display:grid;gap:10px}
+.sl{display:grid;grid-template-columns:96px 1fr 64px;gap:10px;align-items:center;font-size:13px}
+.sl output{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right}
+.prog-list{display:flex;flex-direction:column;gap:8px}
+.prog-list button{text-align:left;display:flex;justify-content:space-between;gap:8px}
+.prog-list button span:last-child{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.now{min-height:22px;font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:600;margin-top:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.status{font-size:12.5px;margin-top:6px;min-height:18px}
+.status.err{color:var(--bad)} .status.ok{color:var(--good)}
+.filebtn{position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+code{font-family:var(--mono);font-size:.9em;background:var(--sunk);padding:1px 5px;border-radius:4px}
+
+@media (max-width:900px){.main,.lower{grid-template-columns:1fr}}
+@media (max-width:520px){.readout{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){.needle,.switch .track,.switch .track::after{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Temperament Lab</h1>
+    <p>A microtonal tuning workstation. Play historical temperaments, equal divisions and non-octave scales. Compare two tunings by ear, retune chords to pure ratios as you play, and analyse each scale's fifths, interval errors and roughness.</p>
+  </header>
+
+  <section class="panel controls" aria-label="Tuning settings">
+    <div><label class="label" for="selA">Tuning A (play)</label><select id="selA"></select><div class="desc" id="descA"></div></div>
+    <div><label class="label" for="selB">Tuning B (compare)</label><select id="selB"></select><div class="desc" id="descB"></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start">
+      <div><label class="label" for="root">Root</label><select id="root"></select></div>
+      <div><label class="label" for="ref">A4 (Hz)</label><input id="ref" type="number" min="380" max="480" step="0.1" value="440" list="refs"><datalist id="refs"><option value="415"></option><option value="432"></option><option value="440"></option><option value="442"></option></datalist></div>
+    </div>
+    <div>
+      <div class="label">Hear</div>
+      <div class="seg" id="hearSeg"><button data-v="a" aria-pressed="true">A</button><button data-v="b" aria-pressed="false">B</button><button data-v="ab" aria-pressed="false">A + B</button></div>
+      <div class="desc">A + B plays both tunings at once so you hear them beat.</div>
+    </div>
+    <div>
+      <div class="label">Adaptive just intonation</div>
+      <label class="switch"><input type="checkbox" id="adaptive"><span class="track"></span><span>Retune held chords to pure ratios</span></label>
+      <div class="desc">The lowest note stays put. Every other note glides to the nearest simple ratio above it.</div>
+    </div>
+    <div>
+      <div class="label">MIDI keyboard</div>
+      <button class="btn" id="midiBtn">Connect MIDI</button>
+      <div class="desc" id="midiState">Middle C (note 60) plays the first key.</div>
+    </div>
+  </section>
+
+  <div class="main">
+    <section class="panel" aria-label="Last note">
+      <div class="readout">
+        <div>
+          <div class="label">Last note</div>
+          <div class="note-big" id="rNote">E<small>4</small></div>
+          <div class="step-lbl" id="rStep"></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Tuning A</div><div class="v" id="rA"></div></div>
+          <div class="stat"><div class="k" id="rBname">Tuning B</div><div class="v" id="rB"></div></div>
+          <div class="stat"><div class="k">B − A</div><div class="v" id="rDev"></div></div>
+          <div class="stat"><div class="k">Beats, A + B</div><div class="v" id="rBeat"></div></div>
+        </div>
+        <div class="meter">
+          <div class="label">Cents deviation of Tuning B from Tuning A</div>
+          <div class="meter-track" id="meter"><div class="needle" id="needle"></div></div>
+          <div class="caption" id="rCaption"></div>
+        </div>
+        <div class="held" id="held" aria-live="polite"></div>
+      </div>
+    </section>
+    <section class="panel spec-wrap" aria-label="Live spectrum">
+      <div class="label">Live spectrum and loudness envelope</div>
+      <canvas id="spec" aria-label="Live frequency spectrum of the sound being played"></canvas>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Tuning A fundamentals</span><span><i style="background:var(--bcol)"></i>Tuning B fundamentals</span><span><i style="background:var(--muted)"></i>Bottom strip: loudness wobble. Flat = unison, waves = beating.</span></div>
+    </section>
+  </div>
+
+  <section class="panel" aria-label="Keyboard">
+    <div class="kb-scroll"><div id="kb"></div></div>
+    <div class="kb-note" id="kbNote"></div>
+  </section>
+
+  <section class="panel" aria-label="Analysis">
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-tab="dev">Deviation</button>
+      <button role="tab" data-tab="fifths">Circle of fifths</button>
+      <button role="tab" data-tab="matrix">Interval matrix</button>
+      <button role="tab" data-tab="diss">Dissonance curve</button>
+      <button role="tab" data-tab="lattice">Harmonic lattice</button>
+      <button role="tab" data-tab="table">Tuning table</button>
+    </div>
+    <p class="view-cap" id="viewCap"></p>
+    <div id="view"></div>
+  </section>
+
+  <div class="lower">
+    <section class="panel" aria-label="Sound design">
+      <h2>Sound</h2>
+      <div class="sliders">
+        <div class="sl"><label for="timbre">Timbre</label><select id="timbre" style="grid-column:2/4"></select></div>
+        <div class="sl"><label for="stretch">Partial stretch</label><input type="range" id="stretch" min="1.9" max="2.1" step="0.002" value="2"><output id="o-stretch"></output></div>
+        <div class="sl"><label for="atk">Attack</label><input type="range" id="atk" min="0.003" max="1" step="0.001" value="0.01"><output id="o-atk"></output></div>
+        <div class="sl"><label for="dec">Decay</label><input type="range" id="dec" min="0.02" max="2" step="0.01" value="0.4"><output id="o-dec"></output></div>
+        <div class="sl"><label for="sus">Sustain</label><input type="range" id="sus" min="0" max="1" step="0.01" value="0.7"><output id="o-sus"></output></div>
+        <div class="sl"><label for="rel">Release</label><input type="range" id="rel" min="0.02" max="3" step="0.01" value="0.4"><output id="o-rel"></output></div>
+        <div class="sl"><label for="room">Room</label><input type="range" id="room" min="0" max="1" step="0.01" value="0.2"><output id="o-room"></output></div>
+        <div class="sl"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.01" value="0.7"><output id="o-vol"></output></div>
+      </div>
+      <p class="desc">Partial stretch spreads the overtones. At 2.000 they are the natural harmonic series. Watch the dissonance curve move as you change it.</p>
+    </section>
+
+    <section class="panel" aria-label="Chord progressions">
+      <h2>Progressions</h2>
+      <div class="prog-list" id="progs"></div>
+      <label class="switch" style="margin-top:12px"><input type="checkbox" id="progCompare" checked><span class="track"></span><span>Then replay in Tuning B</span></label>
+      <div class="now" id="progNow" aria-live="polite"></div>
+      <p class="desc">Chords are written in 12-note harmony. On other scales, each note snaps to the nearest step. Adaptive JI applies here too.</p>
+    </section>
+
+    <section class="panel" aria-label="Scale editor">
+      <h2>Scale editor</h2>
+      <label class="label" for="edName">Name</label>
+      <input type="text" id="edName" value="My scale">
+      <label class="label" for="edText" style="margin-top:10px">Pitches, one per line (last line = period)</label>
+      <textarea id="edText" rows="8" spellcheck="false"></textarea>
+      <div class="status" id="edStatus"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary" id="edUse">Play this scale</button>
+        <button class="btn" id="edLoad">Copy Tuning A here</button>
+        <span class="btn filebtn">Import .scl<input type="file" id="sclFile" accept=".scl,.txt"></span>
+        <button class="btn" id="sclCopy">Copy as .scl</button>
+        <button class="btn" id="sclSave" hidden>Save .scl</button>
+      </div>
+      <textarea id="sclOut" rows="6" readonly hidden style="margin-top:8px"></textarea>
+      <p class="desc">Uses the Scala format, the standard for microtonal scales: <code>7/4</code> is a ratio, <code>968.826</code> (with a dot) is cents and <code>2</code> is 2/1. Leave out 1/1.</p>
+    </section>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =========================================================
+   Maths helpers
+   ========================================================= */
+const NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const L2=Math.log2, $=id=>document.getElementById(id);
+const mod=(a,n)=>((a%n)+n)%n;
+const cents=r=>1200*L2(r);
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const PURE5=cents(3/2), M3=cents(5/4);
+const PC=cents(531441/524288);   // Pythagorean comma 23.46
+const SC=cents(81/80);           // syntonic comma 21.51
+const SCHISMA=PC-SC;             // 1.95
+const fmtC=c=>{const r=Math.round(c*10)/10;return (r>0?'+':r<0?'−':'±')+Math.abs(r).toFixed(1);};
+const fmtHz=f=>f.toFixed(2)+' Hz';
+
+/* Parse one pitch the Scala way: "7/4" ratio, "968.8" cents, "968.8c" cents, "2" = 2/1 */
+function parsePitch(s){
+  s=String(s).trim().split(/\s+/)[0]; if(!s) return NaN;
+  let v;
+  if(/c$/i.test(s)) v=parseFloat(s);
+  else if(s.includes('.')) v=parseFloat(s);
+  else if(s.includes('/')){const [a,b]=s.split('/').map(Number); v=(a>0&&b>0)?cents(a/b):NaN;}
+  else {const n=Number(s); v=n>0?cents(n):NaN;}
+  return isFinite(v)?v:NaN;
+}
+
+/* =========================================================
+   Tuning library
+   ========================================================= */
+function T(o){return Object.assign({period:1200,periodLabel:'2/1',desc:'',short:o.name},o,{N:o.cents.length});}
+const cl=c=>c.toFixed(1)+'¢';
+function fromRatios(id,name,short,group,rs,desc,periodLabel='2/1'){
+  return T({id,name,short,group,desc,cents:rs.map(parsePitch),labels:rs,period:parsePitch(periodLabel),periodLabel});
+}
+/* Build a 12-note tuning from the sizes of its fifths around the circle:
+   index 0 = C–G, 1 = G–D, … 10 = A♯–F, 11 = F–C */
+function fromFifths(id,name,short,fifths,desc){
+  const c=new Array(12).fill(0); let pos=0,deg=0;
+  for(let i=0;i<11;i++){pos+=fifths[i];deg=(deg+7)%12;c[deg]=mod(pos,1200);}
+  return T({id,name,short,group:'12',desc,cents:c,labels:c.map(cl)});
+}
+const tempered=map=>{const f=Array(12).fill(PURE5);for(const [i,t] of Object.entries(map)) f[i]=PURE5-t;return f;};
+function edo(n,desc,id='edo'+n,group='edo',name=`${n}-EDO`,short=name){
+  const c=[...Array(n)].map((_,i)=>i*1200/n);
+  return T({id,name,short,group,desc,cents:c,labels:c.map(cl)});
+}
+const meanFifth=PURE5-SC/4, meanF=Array(12).fill(meanFifth); meanF[8]=8400-11*meanFifth;
+const bpStep=cents(3)/13;
+
+const LIB=[
+  edo(12,'The modern standard. Every semitone is exactly 100¢, so all keys sound alike, but no interval except the octave is pure.','et12','12','12-TET (equal temperament)','12-TET'),
+  fromRatios('just','Just intonation (5-limit)','Just','12',['1/1','16/15','9/8','6/5','5/4','4/3','45/32','3/2','8/5','5/3','9/5','15/8'],'Pure ratios of 2, 3 and 5. Chords on the root are perfectly smooth; remote keys sound sour.'),
+  fromRatios('pyth','Pythagorean','Pythagorean','12',['1/1','256/243','9/8','32/27','81/64','4/3','729/512','3/2','128/81','27/16','16/9','243/128'],'Built only from pure 3:2 fifths. Bright, wide major thirds; the wolf fifth sits at F♯–C♯.'),
+  fromFifths('mean','Quarter-comma meantone (1523)','¼-comma meantone',meanF,'Fifths narrowed by ¼ syntonic comma give pure major thirds. The wolf fifth G♯–E♭ is unusable.'),
+  fromFifths('werck','Werckmeister III (1691)','Werckmeister III',tempered({0:PC/4,1:PC/4,2:PC/4,5:PC/4}),'A well temperament: four fifths narrowed by ¼ Pythagorean comma. Every key works, each with its own colour.'),
+  fromFifths('kirn','Kirnberger III (1779)','Kirnberger III',tempered({0:SC/4,1:SC/4,2:SC/4,3:SC/4,6:SCHISMA}),'Four fifths narrowed by ¼ syntonic comma make C–E pure; one fifth absorbs the schisma.'),
+  fromFifths('vallotti','Vallotti (c. 1754)','Vallotti',tempered({11:PC/6,0:PC/6,1:PC/6,2:PC/6,3:PC/6,4:PC/6}),'Six fifths narrowed by ⅙ Pythagorean comma. A favourite of baroque ensembles today.'),
+  fromRatios('sept','Septimal just (7-limit)','7-limit just','12',['1/1','15/14','8/7','7/6','5/4','4/3','7/5','3/2','8/5','5/3','7/4','15/8'],'Adds the 7th harmonic. 7/4 sits 31¢ below the piano B♭: the "barbershop" seventh.'),
+  edo(19,'Near-perfect minor thirds; major thirds 7¢ flat of pure.'),
+  edo(22,'Approximates 7-limit ratios well, with very different chord shapes from 12.'),
+  edo(24,'Quarter tones: 12-TET plus the notes halfway between. Used in Arabic music theory.'),
+  edo(31,'Close to quarter-comma meantone with every key equal. Studied by Huygens and Fokker.'),
+  edo(53,'Almost identical to 5-limit just and Pythagorean intervals, with every key equal.'),
+  T({id:'bp',name:'Bohlen–Pierce (13 steps of 3:1)',short:'Bohlen–Pierce',group:'world',period:cents(3),periodLabel:'3/1',
+     cents:[...Array(13)].map((_,i)=>i*bpStep),labels:[...Array(13)].map((_,i)=>cl(i*bpStep)),
+     desc:'A non-octave scale: 13 equal steps of the "tritave" (3:1), designed for odd-harmonic timbres like the clarinet.'}),
+  fromRatios('shruti','Indian 22 śruti','22 śruti','world',['1/1','256/243','16/15','10/9','9/8','32/27','6/5','5/4','81/64','4/3','27/20','45/32','729/512','3/2','128/81','8/5','5/3','27/16','16/9','9/5','15/8','243/128'],'The 22 microtonal positions of classical Indian music theory.'),
+  fromRatios('harm','Harmonic series 8–16','Harmonics 8–16','world',['1/1','9/8','5/4','11/8','3/2','13/8','7/4','15/8'],'Eight notes taken straight from the overtone series, including 11/8 and 13/8.'),
+];
+
+/* =========================================================
+   State
+   ========================================================= */
+const S={a:'just',b:'et12',root:0,ref:440,hear:'a',adaptive:false,
+  timbre:'soft',stretch:2,atk:0.01,dec:0.4,sus:0.7,rel:0.4,room:0.2,vol:0.7,last:4,tab:'dev',customT:null};
+try{const t=localStorage.getItem('tl-tab'); if(t) S.tab=t;}catch(e){}
+
+const getT=id=>id==='custom'?S.customT:LIB.find(t=>t.id===id);
+const A=()=>getT(S.a), B=()=>getT(S.b);
+const pianoMode=()=>A().N===12&&Math.abs(A().period-1200)<1e-6;
+const C4=()=>S.ref*2**(-9/12);
+const rootFreq=()=>S.ref*2**((S.root-9)/12);
+const keyCount=()=>pianoMode()?25:(A().N<=24?2*A().N+1:A().N+1);
+
+/* Frequency of keyboard key k in tuning t.
+   Piano mode: k = semitones above C4.  Linear mode: k = scale steps above the root. */
+function tunedFreq(t,k){
+  if(pianoMode()){const rel=k-S.root,p=Math.floor(rel/12),d=rel-12*p;return rootFreq()*2**(p+t.cents[d]/1200);}
+  const N=t.N,p=Math.floor(k/N),s=k-N*p;
+  return rootFreq()*2**((p*t.period+t.cents[s])/1200);
+}
+const etSemis=f=>Math.round(12*L2(f/C4()));
+const etNearest=f=>C4()*2**(etSemis(f)/12);
+
+function info(k){
+  const t=A(),pm=pianoMode(),fA=tunedFreq(t,k);
+  const fE=pm?C4()*2**(k/12):etNearest(fA);
+  const fB=pm?tunedFreq(B(),k):fE;
+  const semis=pm?k:etSemis(fA);
+  const step=pm?mod(k-S.root,12):mod(k,t.N);
+  return {k,fA,fB,fE,step,dev:cents(fA/fE),dBA:cents(fB/fA),name:NAMES[mod(semis,12)],oct:4+Math.floor(semis/12)};
+}
+
+/* =========================================================
+   Just-ratio picker (for adaptive JI)
+   ========================================================= */
+const JUST=['1/1','16/15','10/9','9/8','8/7','7/6','6/5','5/4','9/7','4/3','7/5','10/7','3/2','8/5','5/3','12/7','7/4','16/9','9/5','15/8','2/1']
+  .map(r=>{const [n,d]=r.split('/').map(Number);return {r,c:cents(n/d),h:L2(n*d)};});
+/* Choose the simplest ratio close to an interval: score = error + 3 × Tenney height */
+function pickJust(x){let best=null,bs=1e9;for(const j of JUST){const e=Math.abs(x-j.c);if(e>35)continue;const s=e+3*j.h;if(s<bs){bs=s;best=j;}}return best;}
+function adaptFreqs(fs){
+  if(fs.length<2) return fs.map(f=>({f,adj:null}));
+  const bass=Math.min(...fs);
+  return fs.map(f=>{
+    if(f===bass) return {f,adj:null};
+    const x=cents(f/bass),o=Math.floor(x/1200),j=pickJust(x-1200*o);
+    if(!j) return {f,adj:null};
+    const tf=bass*2**((o*1200+j.c)/1200);
+    return {f:tf,adj:{r:j.r,shift:cents(tf/f)}};
+  });
+}
+
+/* =========================================================
+   Audio engine: additive synth + ADSR + reverb + analyser
+   ========================================================= */
+const TIMBRES={
+  soft:{name:'Soft (triangle)',p:[[1,1],[3,1/9],[5,1/25],[7,1/49]]},
+  sine:{name:'Pure (sine)',p:[[1,1]]},
+  bright:{name:'Bright (sawtooth)',p:[1,2,3,4,5,6,7,8].map(n=>[n,1/n])},
+  organ:{name:'Organ',p:[[1,1],[2,.6],[3,.4],[4,.25],[6,.15],[8,.1]]},
+  clar:{name:'Clarinet (odd harmonics)',p:[1,3,5,7,9].map(n=>[n,1/n])},
+  bell:{name:'Bell (inharmonic)',p:[[1,1],[2.76,.6],[5.4,.4],[8.93,.25],[13.34,.15]]},
+};
+function partials(){const e=L2(S.stretch);return TIMBRES[S.timbre].p.map(([r,a])=>[r**e,a]);}
+
+let ctx,master,dry,wet,conv,comp,analyser;
+const active=new Set();
+function audio(){
+  if(!ctx){
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    master=ctx.createGain(); master.gain.value=S.vol;
+    dry=ctx.createGain(); wet=ctx.createGain(); conv=ctx.createConvolver(); conv.buffer=makeIR();
+    comp=ctx.createDynamicsCompressor(); analyser=ctx.createAnalyser(); analyser.fftSize=8192; analyser.smoothingTimeConstant=0.55;
+    master.connect(dry); master.connect(conv); conv.connect(wet); dry.connect(comp); wet.connect(comp);
+    comp.connect(analyser); analyser.connect(ctx.destination); setRoom();
+  }
+  if(ctx.state==='suspended') ctx.resume();
+  return ctx;
+}
+function makeIR(){
+  const len=Math.floor(ctx.sampleRate*2.4),b=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2)*0.5;}
+  return b;
+}
+function setRoom(){if(ctx){wet.gain.value=S.room*0.9;dry.gain.value=1-S.room*0.4;}}
+
+function voice(f,level,t0){
+  const c=audio(); t0=t0??c.currentTime;
+  if(active.size>40) [...active][0].stop();
+  const env=c.createGain(); env.gain.value=0; env.connect(master);
+  const ps=partials(),tot=ps.reduce((s,[,a])=>s+a,0),oscs=[];
+  for(const [r,a] of ps){
+    if(f*r>Math.min(12000,c.sampleRate/2-500)) continue;
+    const o=c.createOscillator(),g=c.createGain();
+    o.frequency.value=f*r; g.gain.value=a/tot; o.connect(g); g.connect(env); o.start(t0); oscs.push([o,r]);
+  }
+  const at=Math.max(0.003,S.atk),sus=level*S.sus,rel=S.rel;
+  env.gain.setValueAtTime(0,t0); env.gain.linearRampToValueAtTime(level,t0+at);
+  env.gain.setTargetAtTime(sus,t0+at,S.dec/3+0.001);
+  const v={f,stopped:false,
+    stop(t){
+      if(v.stopped) return; v.stopped=true; t=Math.max(t??c.currentTime,c.currentTime);
+      if(env.gain.cancelAndHoldAtTime) env.gain.cancelAndHoldAtTime(t);
+      else {env.gain.cancelScheduledValues(t); env.gain.setValueAtTime(sus,t);}
+      env.gain.setTargetAtTime(0,t,rel/4+0.001);
+      oscs.forEach(([o])=>o.stop(t+rel*1.6+0.1)); active.delete(v);
+    },
+    glide(f2){const n=c.currentTime;oscs.forEach(([o,r])=>o.frequency.setTargetAtTime(f2*r,n,0.03));v.f=f2;}
+  };
+  active.add(v); return v;
+}
+
+/* =========================================================
+   Playing notes
+   ========================================================= */
+const held=new Map();   // input id -> {k,fA,fB,va,vb,adj}
+let keyEls=[];
+function keyDown(k,on){keyEls[k]?.classList.toggle('down',on);}
+function noteOn(id,k){
+  if(held.has(id)) return;
+  const i=info(k),lv=0.3,r={k,fA:i.fA,fB:i.fB,va:[],vb:[],adj:null};
+  if(S.hear!=='b') r.va.push(voice(i.fA,S.hear==='ab'?lv*.7:lv));
+  if(S.hear!=='a') r.vb.push(voice(i.fB,S.hear==='ab'?lv*.7:lv));
+  held.set(id,r); keyDown(k,true); S.last=k; lastOnT=performance.now();
+  retune(); updateReadout(); liveRefresh();
+}
+function noteOff(id){
+  const r=held.get(id); if(!r) return;
+  [...r.va,...r.vb].forEach(v=>v.stop()); held.delete(id);
+  if(![...held.values()].some(x=>x.k===r.k)) keyDown(r.k,false);
+  retune(); updateHeld(); liveRefresh();
+}
+function allOff(){[...held.keys()].forEach(noteOff);}
+function retune(){
+  const rs=[...held.values()]; if(!rs.length) return;
+  const out=S.adaptive?adaptFreqs(rs.map(r=>r.fA)):rs.map(r=>({f:r.fA,adj:null}));
+  rs.forEach((r,i)=>{r.adj=out[i].adj;r.va.forEach(v=>v.glide(out[i].f));});
+  updateHeld();
+}
+function playKeys(keys,dur=1.3,useB=false){
+  const c=audio(),t=c.currentTime;
+  let fs=keys.map(k=>useB?info(k).fB:tunedFreq(A(),k));
+  if(S.adaptive&&!useB) fs=adaptFreqs(fs).map(x=>x.f);
+  fs.forEach(f=>voice(f,0.24,t).stop(t+dur));
+  keys.forEach(k=>keyDown(k,true));
+  setTimeout(()=>keys.forEach(k=>{if(![...held.values()].some(x=>x.k===k)) keyDown(k,false);}),dur*1000);
+}
+
+/* =========================================================
+   Keyboard
+   ========================================================= */
+const PIANO_MAP={a:0,w:1,s:2,e:3,d:4,f:5,t:6,g:7,y:8,h:9,u:10,j:11,k:12,o:13,l:14,p:15,';':16,"'":17};
+const SEQ="zxcvbnm,./asdfghjkl;'qwertyuiop[]1234567890-=";
+const isBlack=d=>[1,3,6,8,10].includes(d);
+const devCls=d=>Math.abs(d)<0.5?'':d>0?'pos':'neg';
+const devTxt=d=>Math.abs(d)<0.5?'0':(d>0?'+':'−')+Math.abs(Math.round(d));
+function buildKeyboard(){
+  const kb=$('kb'); kb.innerHTML=''; keyEls=[];
+  if(pianoMode()){
+    kb.className='kb';
+    const hint=Object.fromEntries(Object.entries(PIANO_MAP).map(([c,k])=>[k,c.toUpperCase()]));
+    const whites=[]; for(let k=0;k<25;k++) if(!isBlack(k%12)) whites.push(k);
+    const w=100/whites.length;
+    for(let k=0;k<25;k++){
+      const i=info(k),d=k%12,el=document.createElement('div');
+      el.dataset.k=k;
+      el.innerHTML=`<span class="khint">${hint[k]||''}</span><span class="kname">${NAMES[d]}${d===0?'<sub>'+(4+k/12)+'</sub>':''}</span><span class="kc ${devCls(i.dBA)}">${devTxt(i.dBA)}</span>`;
+      if(isBlack(d)){el.className='bk';const left=whites.indexOf(k-1)+1;el.style.left=`calc(${left*w}% - ${w*0.32}%)`;el.style.width=`${w*0.64}%`;}
+      else el.className='wk';
+      kb.appendChild(el); keyEls[k]=el;
+    }
+    $('kbNote').innerHTML='Click, tap, or use your keyboard: <b>A W S E D F T G Y H U J</b> = C4–B4, <b>K O L P ; \'</b> = C5–F5. Numbers on keys show how far Tuning B is from Tuning A on that note, in cents (0 = unison).';
+  } else {
+    kb.className='lin';
+    const K=keyCount();
+    for(let k=0;k<K;k++){
+      const i=info(k),el=document.createElement('div');
+      el.className='lk'+(i.step===0?' period':''); el.dataset.k=k;
+      el.innerHTML=`<span class="khint">${SEQ[k]?SEQ[k].toUpperCase():''}</span><span class="kname">${i.step}</span><span class="ksub">${i.name}</span><span class="kc ${devCls(i.dBA)}">${devTxt(i.dBA)}</span>`;
+      kb.appendChild(el); keyEls[k]=el;
+    }
+    $('kbNote').innerHTML=`${A().N} steps per period (${A().periodLabel}). Top number is the step, then the nearest 12-TET note, then how far that 12-TET note is from this step in cents. Keyboard rows <b>Z…/</b>, <b>A…'</b>, <b>Q…]</b>, <b>1…=</b> play keys in order.`;
+  }
+}
+const kbEl=$('kb');
+kbEl.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-k]');if(!el)return;e.preventDefault();kbEl.setPointerCapture?.(e.pointerId);noteOn('p'+e.pointerId,+el.dataset.k);});
+['pointerup','pointercancel'].forEach(t=>kbEl.addEventListener(t,e=>noteOff('p'+e.pointerId)));
+kbEl.addEventListener('pointermove',e=>{
+  const id='p'+e.pointerId; if(!held.has(id)) return;
+  const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-k]'); if(!el) return;
+  const k=+el.dataset.k; if(held.get(id).k===k) return;
+  noteOff(id); noteOn(id,k);
+});
+const typing=e=>e.target.matches&&e.target.matches('textarea,select,input[type=number],input[type=text]');
+addEventListener('keydown',e=>{
+  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||typing(e)) return;
+  const key=e.key.toLowerCase();
+  const k=pianoMode()?PIANO_MAP[key]:(SEQ.indexOf(key)>=0&&SEQ.indexOf(key)<keyCount()?SEQ.indexOf(key):undefined);
+  if(k===undefined) return; e.preventDefault(); noteOn('k'+key,k);
+});
+addEventListener('keyup',e=>noteOff('k'+e.key.toLowerCase()));
+addEventListener('blur',allOff);
+
+/* =========================================================
+   Readout
+   ========================================================= */
+const meter=$('meter'),needle=$('needle'),RANGE=50;
+[-50,-25,0,25,50].forEach(c=>{const x=(c+RANGE)/(2*RANGE)*100;meter.insertAdjacentHTML('beforeend',`<div class="tick${c===0?' zero':''}" style="left:${x}%"></div><div class="tl" style="left:${x}%">${c>0?'+':''}${c}</div>`);});
+function updateReadout(){
+  const i=info(S.last),t=A();
+  $('rNote').innerHTML=`${i.name}<small>${i.oct}</small>`;
+  $('rStep').textContent=`${pianoMode()?'Degree':'Step'} ${i.step} of ${t.N} · ${t.labels[i.step]}`;
+  $('rA').textContent=fmtHz(i.fA); $('rB').textContent=fmtHz(i.fB);
+  $('rBname').textContent=pianoMode()?`Tuning B · ${B().short}`:'Nearest 12-TET';
+  $('rDev').textContent=fmtC(i.dBA)+'¢'; $('rBeat').textContent=Math.abs(i.fA-i.fB).toFixed(2)+' /s';
+  const c=i.dBA,cl2=Math.max(-RANGE,Math.min(RANGE,c));
+  needle.style.left=((cl2+RANGE)/(2*RANGE)*100)+'%';
+  needle.style.background=Math.abs(c)<0.05?'var(--accent)':c>0?'var(--sharp)':'var(--flat)';
+  const bn=pianoMode()?B().short:'Nearest 12-TET';
+  $('rCaption').textContent=Math.abs(c)<0.05?`0.0 cents · ${bn} and ${t.short} are in unison on this note: no beating`:`${fmtC(c)} cents · ${bn} is ${Math.abs(c).toFixed(1)}¢ ${c>0?'sharper':'flatter'} than ${t.short} on this note`;
+  updateHeld();
+}
+function updateHeld(){
+  const rs=[...held.values()].sort((a,b)=>a.fA-b.fA);
+  if(!rs.length){$('held').innerHTML=`Sounding: nothing. ${S.adaptive?'Adaptive JI is on: hold a chord to see it retune.':'Hold a chord to see it here.'}`;return;}
+  $('held').innerHTML='Sounding: '+rs.map(r=>{const i=info(r.k);return `${i.name}${i.oct}`+(r.adj?` <span class="adj">→ ${r.adj.r} (${fmtC(r.adj.shift)}¢)</span>`:'');}).join(' · ');
+}
+
+/* =========================================================
+   Live spectrum + loudness envelope (canvas)
+   ========================================================= */
+const spec=$('spec'),g2=spec.getContext('2d');
+let fbuf,tbuf,slowRms=0,lastOnT=0; const envHist=[];
+function draw(){
+  requestAnimationFrame(draw);
+  const w=spec.clientWidth,h=spec.clientHeight,dpr=window.devicePixelRatio||1;
+  if(!w) return;
+  if(spec.width!==Math.round(w*dpr)){spec.width=Math.round(w*dpr);spec.height=Math.round(h*dpr);}
+  g2.setTransform(dpr,0,0,dpr,0,0); g2.clearRect(0,0,w,h);
+  const cs=getComputedStyle(document.documentElement),col=n=>cs.getPropertyValue(n).trim();
+  const H1=h*0.7,fmin=55,fmax=6000,X=f=>Math.log(f/fmin)/Math.log(fmax/fmin)*w;
+  g2.font='10.5px '+col('--mono'); g2.lineWidth=1;
+  for(const f of [100,200,500,1000,2000,5000]){g2.strokeStyle=col('--line');g2.beginPath();g2.moveTo(X(f),0);g2.lineTo(X(f),H1);g2.stroke();g2.fillStyle=col('--muted');g2.fillText(f>=1000?f/1000+'k':f,X(f)+3,12);}
+  g2.strokeStyle=col('--line'); g2.beginPath(); g2.moveTo(0,H1+0.5); g2.lineTo(w,H1+0.5); g2.stroke();
+  if(!analyser){g2.fillStyle=col('--muted');g2.font='13px '+col('--body');g2.fillText('Play a note to start the live spectrum.',14,H1/2+4);return;}
+  if(!fbuf){fbuf=new Float32Array(analyser.frequencyBinCount);tbuf=new Float32Array(analyser.fftSize);}
+  analyser.getFloatFrequencyData(fbuf);
+  const bin=ctx.sampleRate/analyser.fftSize;
+  g2.beginPath(); g2.moveTo(0,H1);
+  for(let x=0;x<=w;x+=1){const f=fmin*(fmax/fmin)**(x/w),db=fbuf[Math.min(fbuf.length-1,Math.round(f/bin))];const y=H1-Math.max(0,Math.min(1,(db+105)/80))*H1;g2.lineTo(x,y);}
+  g2.lineTo(w,H1); g2.closePath();
+  g2.fillStyle=col('--accent-soft'); g2.fill(); g2.strokeStyle=col('--accent'); g2.lineWidth=1.3; g2.stroke();
+  for(const r of held.values()){
+    for(const v of r.va){g2.strokeStyle=col('--accent');g2.lineWidth=2;g2.beginPath();g2.moveTo(X(v.f),16);g2.lineTo(X(v.f),H1);g2.stroke();}
+    for(const v of r.vb){g2.strokeStyle=col('--bcol');g2.setLineDash([4,3]);g2.lineWidth=2;g2.beginPath();g2.moveTo(X(v.f),16);g2.lineTo(X(v.f),H1);g2.stroke();g2.setLineDash([]);}
+  }
+  analyser.getFloatTimeDomainData(tbuf);
+  let s=0; for(let i=tbuf.length-2048;i<tbuf.length;i++) s+=tbuf[i]*tbuf[i];
+  /* Beat strip: loudness relative to its own slow average (a 0.5 Hz high-pass), so the
+     note's attack and decay are removed and only beating (fast wobble) remains.
+     In unison the line is flat. */
+  const rms=Math.sqrt(s/2048);
+  if(!held.size||performance.now()-lastOnT<250||slowRms<1e-4) slowRms=rms; else slowRms=slowRms*0.95+rms*0.05;
+  const rel=held.size&&slowRms>0.003?rms/slowRms-1:0;
+  envHist.push(rel); if(envHist.length>360) envHist.shift();
+  const y0=H1+8,eh=h-y0-6,mid=y0+eh/2+6;
+  g2.strokeStyle=col('--line'); g2.beginPath(); g2.moveTo(0,mid); g2.lineTo(w,mid); g2.stroke();
+  g2.beginPath(); envHist.forEach((v,i)=>{const x=w-(envHist.length-1-i)*(w/359),y=mid-Math.max(-1,Math.min(1,v/0.9))*(eh/2-8);i?g2.lineTo(x,y):g2.moveTo(x,y);});
+  g2.strokeStyle=col('--muted'); g2.lineWidth=1.5; g2.stroke();
+  let beat=null; for(const r of held.values()) if(r.va.length&&r.vb.length){const b=Math.abs(r.va[0].f-r.vb[0].f);beat=beat===null?b:Math.max(beat,b);}
+  g2.fillStyle=col('--ink'); g2.font='11.5px '+col('--mono');
+  g2.fillText(beat===null?(S.hear==='ab'?'Hold a note to measure beating':'Set Hear to A + B to see beating'):beat<0.05?'Unison: 0 beats/s, steady line':`Beating: ${beat.toFixed(2)} per second`,8,y0+12);
+}
+requestAnimationFrame(draw);
+
+/* =========================================================
+   Analysis views
+   ========================================================= */
+const CAPS={
+  dev:'How far Tuning B is from Tuning A on every note (B − A, in cents). Bar above the line: B is sharper. Below: B is flatter. No bar: the two are in unison on that note.',
+  fifths:'Twelve pure fifths overshoot seven octaves by one Pythagorean comma (23.5¢). Every 12-note tuning has to hide that comma somewhere in its fifths. This view shows where, and what it does to the major third in each key.',
+  matrix:'For every starting note, the error of the closest interval the scale offers against each pure ratio. Click any cell to hear that interval.',
+  diss:'Sensory roughness of two tones with the current timbre, using the Plomp–Levelt model in Sethares\' formulation. Dips are where the timbre sounds smooth; dots are your scale\'s steps. Click the curve to hear any interval. Height is the roughness the second note adds, so unison (0¢) is exactly zero. The curve rises steeply just above unison because two nearly equal tones beat, then falls once they are far enough apart to sound separate.',
+  lattice:'Each note placed on the prime-3 × prime-5 lattice: one step right = a pure fifth (3/2), one step up-right = a pure major third (5/4). A held major triad lights up as a triangle.',
+  table:'Every step of Tuning A with its exact value, size and frequency.',
+};
+function renderView(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===S.tab));
+  $('viewCap').textContent=CAPS[S.tab];
+  $('view').innerHTML=({dev:renderDev,fifths:renderFifths,matrix:renderMatrix,diss:renderDiss,lattice:renderLattice,table:renderTable})[S.tab]();
+}
+function liveRefresh(){if(S.tab==='lattice'||S.tab==='dev') renderView();}
+const stepName=i=>pianoMode()?NAMES[mod(S.root+i,12)]:String(i);
+
+/* ---- Deviation ---- */
+function renderDev(){
+  const t=A(),N=t.N,pm=pianoMode();
+  const devA=t.cents.map((c,i)=>pm?B().cents[i]-c:100*Math.round(c/100)-c);
+  const devB=null, same=devA.every(d=>Math.abs(d)<0.05);
+  const mx=Math.max(10,Math.ceil(Math.max(...devA.map(Math.abs))/10)*10);
+  const W=760,H=300,L=50,R=14,T0=20,Bm=46,ph=H-T0-Bm,mid=T0+ph/2,y=v=>mid-v/mx*(ph/2),bw=(W-L-R)/N;
+  const cur=info(S.last).step,every=Math.ceil(N/24);
+  const heldSteps=new Set([...held.values()].map(r=>info(r.k).step));
+  let s=`<div class="svg-scroll"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Deviation of Tuning B from Tuning A on each note">`;
+  [-mx,-mx/2,0,mx/2,mx].forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${v===0?'muted':'line'})" ${v?'stroke-dasharray="3 4"':''}/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v>0?'+':''}${v}</text>`;});
+  devA.forEach((d,i)=>{
+    const x=L+i*bw+bw*0.15,w=Math.max(1.5,bw*0.7),yy=Math.min(y(d),mid),hh=Math.max(1,Math.abs(y(d)-mid));
+    const c=Math.abs(d)<0.05?'var(--muted)':d>0?'var(--sharp)':'var(--flat)',on=i===cur||heldSteps.has(i);
+    s+=`<rect x="${x}" y="${yy}" width="${w}" height="${hh}" rx="1.5" fill="${c}" opacity="${on?1:.72}" ${on?'stroke="var(--ink)" stroke-width="1.5"':''}><title>${stepName(i)}: ${fmtC(d)}¢</title></rect>`;
+    if(N<=13&&Math.abs(d)>=0.05) s+=`<text x="${x+w/2}" y="${d>0?yy-5:yy+hh+12}" text-anchor="middle">${Math.round(d)}</text>`;
+    if(i%every===0) s+=`<text x="${x+w/2}" y="${H-24}" text-anchor="middle" class="ink">${stepName(i)}</text>`;
+  });
+  if(devB) devB.forEach((d,i)=>{const cx=L+i*bw+bw/2,cy=y(d);s+=`<path d="M${cx} ${cy-6}l6 6l-6 6l-6 -6z" fill="var(--panel)" stroke="var(--bcol)" stroke-width="2"><title>${B().short}, ${stepName(i)}: ${fmtC(d)}¢</title></path>`;});
+  if(same) s+=`<text x="${W/2}" y="${mid-14}" text-anchor="middle" class="ink big">Tuning A and Tuning B are identical: every note is in unison</text>`;
+  s+=`<text x="${L}" y="${H-6}">${pm?B().short:'Nearest 12-TET'} − ${t.short}, in cents · ${pm?'note (root '+NAMES[S.root]+')':'scale step'}</text></svg></div>`;
+  return s;
+}
+
+/* ---- Circle of fifths ---- */
+function renderFifths(){
+  const t=A();
+  if(!pianoMode()){
+    let best=null; t.cents.forEach(c=>{const e=c-PURE5;if(!best||Math.abs(e)<Math.abs(best))best=e;});
+    return `<p class="empty">The circle of fifths applies to 12-note octave tunings. ${t.short}'s closest interval to a pure fifth is ${best!==null?fmtC(best)+'¢ away from 3/2':'not available'}. Use the interval matrix to see every interval.</p>`;
+  }
+  const order=[...Array(12)].map((_,i)=>mod(7*i,12)),cx=210,cy=205,R=150;
+  const P=(i,r=R)=>{const a=(-90+30*i)*Math.PI/180;return [cx+r*Math.cos(a),cy+r*Math.sin(a)];};
+  const fifths=order.map((d,i)=>{const d2=order[(i+1)%12];return {d,d2,dev:mod(t.cents[d2]-t.cents[d],1200)-PURE5};});
+  const total=fifths.reduce((s,f)=>s+f.dev,0),pure=fifths.filter(f=>Math.abs(f.dev)<0.1).length;
+  const wolf=fifths.reduce((m,f)=>Math.abs(f.dev)>Math.abs(m.dev)?f:m);
+  let s=`<div class="svg-scroll"><svg viewBox="0 0 760 450" width="100%" role="img" aria-label="Circle of fifths with tempering of each fifth">`;
+  fifths.forEach((f,i)=>{
+    const [x1,y1]=P(i),[x2,y2]=P(i+1),a=Math.abs(f.dev);
+    const c=a<0.1?'var(--good)':a>10?'var(--bad)':f.dev<0?'var(--flat)':'var(--sharp)';
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${2+Math.min(7,a/2)}" stroke-linecap="round"><title>${stepName(f.d)}–${stepName(f.d2)}: ${(PURE5+f.dev).toFixed(2)}¢ (${fmtC(f.dev)}¢ from pure)</title></line>`;
+    const [lx,ly]=P(i+0.5,R+30);
+    s+=`<text x="${lx}" y="${ly+4}" text-anchor="middle" class="${a>10?'ink':''}">${a<0.05?'pure':fmtC(f.dev)}</text>`;
+  });
+  order.forEach((d,i)=>{const [x,y]=P(i);s+=`<circle cx="${x}" cy="${y}" r="17" fill="var(--panel)" stroke="var(--muted)"/><text x="${x}" y="${y+4.5}" text-anchor="middle" class="ink big">${stepName(d)}</text>`;});
+  s+=`<text x="${cx}" y="${cy-6}" text-anchor="middle" class="ink big">Fifths</text><text x="${cx}" y="${cy+12}" text-anchor="middle">vs pure 3/2</text>`;
+  /* major thirds per key */
+  const X0=470,C0=600,scale=100/30;
+  s+=`<text x="${X0}" y="22" class="ink big">Major third in each key, vs pure 5/4</text>`;
+  s+=`<line x1="${C0}" x2="${C0}" y1="32" y2="${36+12*26}" stroke="var(--muted)"/>`;
+  order.forEach((d,i)=>{
+    const dev=mod(t.cents[(d+4)%12]-t.cents[d],1200)-M3,yy=40+i*26,wbar=Math.max(-100,Math.min(100,dev*scale));
+    const c=Math.abs(dev)<1?'var(--good)':Math.abs(dev)>20?'var(--bad)':dev>0?'var(--sharp)':'var(--flat)';
+    s+=`<text x="${X0}" y="${yy+12}" class="ink">${stepName(d)}–${stepName((d+4)%12)}</text><rect x="${Math.min(C0,C0+wbar)}" y="${yy+2}" width="${Math.max(1.5,Math.abs(wbar))}" height="14" rx="2" fill="${c}"/><text x="${C0+110}" y="${yy+13}">${fmtC(dev)}</text>`;
+  });
+  s+=`<text x="20" y="410" class="ink">Pure fifths: ${pure} of 12 · Largest error: ${stepName(wolf.d)}–${stepName(wolf.d2)} ${fmtC(wolf.dev)}¢${Math.abs(wolf.dev)>10?' (wolf)':''}</text>`;
+  s+=`<text x="20" y="430">All twelve errors add up to ${fmtC(total)}¢, exactly one Pythagorean comma, in every closed 12-note tuning.</text>`;
+  return s+'</svg></div>';
+}
+
+/* ---- Interval matrix ---- */
+const TARGETS=[['9/8','M2'],['6/5','m3'],['5/4','M3'],['4/3','P4'],['3/2','P5'],['5/3','M6'],['7/4','h7']].map(([r,n])=>({r,n,c:parsePitch(r)}));
+function bestInterval(t,i,tc){
+  let best=null;
+  for(let p=0;p<=1;p++) for(let j=0;j<t.N;j++){const iv=t.cents[j]+p*t.period-t.cents[i];if(iv<=1)continue;const e=iv-tc;if(!best||Math.abs(e)<Math.abs(best.e))best={e,j,p};}
+  return best;
+}
+function scaleScore(t){
+  let sum=0,n=0,worst={e:0,i:0,t:0};
+  for(let i=0;i<t.N;i++) for(const ti of [1,2,3,4,5]){const b=bestInterval(t,i,TARGETS[ti].c);sum+=Math.abs(b.e);n++;if(Math.abs(b.e)>Math.abs(worst.e))worst={e:b.e,i,t:ti};}
+  return {mean:sum/n,worst};
+}
+function cellBg(e){
+  const a=Math.abs(e);
+  if(a<2) return `color-mix(in srgb,var(--good) ${a<0.5?30:18}%,transparent)`;
+  return `color-mix(in srgb,var(${e>0?'--sharp':'--flat'}) ${Math.round(Math.min(1,a/25)*55)}%,transparent)`;
+}
+function renderMatrix(){
+  const t=A(),sc=scaleScore(t),ref=scaleScore(LIB[0]),base=pianoMode()?S.root:0;
+  let s=`<div class="metrics">
+    <div class="metric"><div class="k">Mean error, 5-limit chords, all keys</div><div class="v">${sc.mean.toFixed(1)}¢ <small>12-TET: ${ref.mean.toFixed(1)}¢</small></div></div>
+    <div class="metric"><div class="k">Worst interval</div><div class="v">${fmtC(sc.worst.e)}¢ <small>${TARGETS[sc.worst.t].n} on ${stepName(sc.worst.i)}</small></div></div>
+    <div class="metric"><div class="k">Notes per period</div><div class="v">${t.N}</div></div></div>`;
+  s+=`<div class="tbl-scroll"><table class="mx"><thead><tr><th>From</th>${TARGETS.map(x=>`<th style="text-align:center">${x.n} <span style="font-weight:400">${x.r}</span></th>`).join('')}</tr></thead><tbody>`;
+  for(let i=0;i<t.N;i++){
+    s+=`<tr><td>${stepName(i)}</td>`;
+    for(const x of TARGETS){const b=bestInterval(t,i,x.c);s+=`<td class="cell" style="background:${cellBg(b.e)}" data-dyad="${base+i},${base+b.j+b.p*t.N}" title="${stepName(i)} to ${stepName(b.j)}: ${fmtC(b.e)}¢ from ${x.r}">${fmtC(b.e)}</td>`;}
+    s+='</tr>';
+  }
+  return s+'</tbody></table></div>';
+}
+
+/* ---- Dissonance curve (Plomp–Levelt / Sethares) ---- */
+function dissPair(f1,a1,f2,a2){const s=0.24/(0.0207*Math.min(f1,f2)+18.96),df=Math.abs(f2-f1);return Math.min(a1,a2)*(Math.exp(-3.51*s*df)-Math.exp(-5.75*s*df));}
+function diss(ps,f0,r){let d=0;for(const [p1,a1] of ps) for(const [p2,a2] of ps) d+=dissPair(f0*p1,a1,f0*r*p2,a2);return d;}
+function simpleRatio(c){let best=null,be=12;for(let d=1;d<=12;d++) for(let n=d;n<=3*d;n++){if(gcd(n,d)!==1)continue;const e=Math.abs(cents(n/d)-c);if(e<be){be=e;best=n+'/'+d;}}return best;}
+let dissGeom=null;
+function renderDiss(){
+  const t=A(),ps=partials(),f0=rootFreq(),P=t.period,n=600,ds=[];
+  /* Subtract the roughness the note already has with itself (its own overtones rubbing),
+     so the curve shows only what the second note adds: exactly 0 at unison. */
+  const base=diss(ps,f0,1),rough=r=>Math.max(0,diss(ps,f0,r)-base);
+  for(let i=0;i<=n;i++) ds.push(rough(2**(i/n*P/1200)));
+  const mx=Math.max(...ds),W=760,H=360,L=50,R=20,T0=34,Bm=46,pw=W-L-R,ph=H-T0-Bm;
+  const X=c=>L+c/P*pw,Y=d=>T0+ph-(d/mx)*ph;
+  dissGeom={L,pw,W,P,f0};
+  const mins=[];
+  for(let i=3;i<n-3;i++){
+    const lo=Math.max(0,i-40),hi=Math.min(n,i+40);
+    if(ds[i]>ds[i-1]||ds[i]>ds[i+1]) continue;
+    const prom=Math.min(Math.max(...ds.slice(lo,i)),Math.max(...ds.slice(i+1,hi+1)))-ds[i];
+    if(prom>0.025*mx) mins.push(i);
+  }
+  const stepD=c=>rough(2**(c/1200))/mx;
+  const score=t.cents.slice(1).reduce((s,c)=>s+stepD(c),0)/Math.max(1,t.N-1);
+  const etScore=Math.abs(P-1200)<1e-6?[...Array(11)].map((_,i)=>stepD(100*(i+1))).reduce((a,b)=>a+b,0)/11:null;
+  let s=`<div class="metrics">
+    <div class="metric"><div class="k">Mean roughness of scale steps</div><div class="v">${score.toFixed(3)} <small>${etScore!==null?'12-TET: '+etScore.toFixed(3):''}</small></div></div>
+    <div class="metric"><div class="k">Timbre</div><div class="v" style="font-size:15px">${TIMBRES[S.timbre].name}, stretch ${S.stretch.toFixed(3)}</div></div>
+    <div class="metric"><div class="k">Smooth points found</div><div class="v">${mins.length}</div></div></div>`;
+  s+=`<div class="svg-scroll"><svg id="dissSvg" class="clickable" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Dissonance curve for the current timbre">`;
+  const stepTick=P>1500?300:100;
+  for(let c=0;c<=P+0.01;c+=stepTick) s+=`<line x1="${X(c)}" x2="${X(c)}" y1="${T0}" y2="${T0+ph}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${X(c)}" y="${T0+ph+16}" text-anchor="middle">${c}</text>`;
+  s+=`<line x1="${L}" x2="${W-R}" y1="${T0+ph}" y2="${T0+ph}" stroke="var(--muted)"/>`;
+  let path='';ds.forEach((d,i)=>{path+=(i?'L':'M')+X(i/n*P).toFixed(1)+' '+Y(d).toFixed(1);});
+  s+=`<path d="${path} L${X(P)} ${T0+ph} L${X(0)} ${T0+ph}Z" fill="var(--accent-soft)" opacity=".6"/><path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  mins.forEach(i=>{const c=i/n*P,lbl=simpleRatio(c);s+=`<line x1="${X(c)}" x2="${X(c)}" y1="${Y(ds[i])-4}" y2="${T0-2}" stroke="var(--accent)" stroke-width=".8" opacity=".5"/><text x="${X(c)}" y="${T0-8}" text-anchor="middle" class="acc">${lbl||Math.round(c)+'¢'}</text>`;});
+  [...t.cents,P].forEach((c,i)=>{const d=stepD(c)*mx;s+=`<circle cx="${X(c)}" cy="${Y(d)}" r="4.5" fill="var(--sharp)" stroke="var(--panel)" stroke-width="1.5"><title>Step ${i%t.N} (${c.toFixed(1)}¢): roughness ${(d/mx).toFixed(3)}</title></circle>`;});
+  s+=`<text x="${L}" y="${H-6}">Interval above root (cents) · height = added roughness (unison = 0) · dots = ${t.short}</text></svg></div>`;
+  return s;
+}
+
+/* ---- Harmonic lattice ---- */
+function exact5(lbl){
+  if(!/^\d+\/\d+$/.test(lbl)) return null;
+  let [n,d]=lbl.split('/').map(Number);const e={};
+  for(const p of [2,3,5]){let k=0;while(n%p===0){n/=p;k++;}while(d%p===0){d/=p;k--;}e[p]=k;}
+  if(n!==1||d!==1||e[3]<-5||e[3]>6||e[5]<-2||e[5]>2) return null;
+  return {a:e[3],b:e[5],err:0};
+}
+function latticePlace(t){
+  return t.cents.map((c,i)=>{
+    const ex=exact5(t.labels[i]); if(ex) return ex;
+    let best=null,bs=1e9;
+    for(let a=-5;a<=6;a++) for(let b=-2;b<=2;b++){
+      let e=c-mod(1200*(a*L2(3)+b*L2(5)),1200); if(e>600)e-=1200; if(e<-600)e+=1200;
+      const sc=Math.abs(e)+2*(Math.abs(a)*1.585+Math.abs(b)*2.32);
+      if(sc<bs){bs=sc;best={a,b,err:e};}
+    }
+    return best;
+  });
+}
+function ratioOf(a,b){let n=3**Math.max(a,0)*5**Math.max(b,0),d=3**Math.max(-a,0)*5**Math.max(-b,0);while(n/d>=2)d*=2;while(n/d<1)n*=2;const g=gcd(n,d);return (n/g)+'/'+(d/g);}
+function renderLattice(){
+  const t=A();
+  if(Math.abs(t.period-1200)>1e-6) return `<p class="empty">The 2·3·5 lattice assumes the octave repeats. ${t.short} repeats at ${t.periodLabel}, so it has no place on this lattice.</p>`;
+  const pl=latticePlace(t),base=pianoMode()?S.root:0;
+  const X=(a,b)=>60+(a+5)*62+(b+2)*31,Y=b=>48+(2-b)*64;
+  const at={}; pl.forEach((p,i)=>{(at[p.a+','+p.b]??=[]).push(i);});
+  const heldSteps=new Set([...held.values()].map(r=>info(r.k).step));
+  const lit=(a,b)=>(at[a+','+b]||[]).some(i=>heldSteps.has(i));
+  const inScale=(a,b)=>!!at[a+','+b];
+  let s=`<div class="svg-scroll"><svg viewBox="0 0 900 360" width="100%" role="img" aria-label="Prime 3 and 5 harmonic lattice">`;
+  for(let a=-5;a<=6;a++) for(let b=-2;b<=2;b++){
+    const nb=[[a+1,b],[a,b+1],[a+1,b-1]];
+    for(const [a2,b2] of nb){
+      if(a2>6||b2>2||b2<-2) continue;
+      const both=inScale(a,b)&&inScale(a2,b2),hot=lit(a,b)&&lit(a2,b2);
+      s+=`<line x1="${X(a,b)}" y1="${Y(b)}" x2="${X(a2,b2)}" y2="${Y(b2)}" stroke="var(--${hot?'accent':both?'muted':'line'})" stroke-width="${hot?4:both?1.6:1}"/>`;
+    }
+  }
+  for(let a=-5;a<=6;a++) for(let b=-2;b<=2;b++){
+    const steps=at[a+','+b],x=X(a,b),y=Y(b);
+    if(!steps){s+=`<circle cx="${x}" cy="${y}" r="4" fill="var(--line)"/><text x="${x}" y="${y+16}" text-anchor="middle" style="font-size:9px">${ratioOf(a,b)}</text>`;continue;}
+    const hot=lit(a,b),i0=steps[0],err=pl[i0].err;
+    s+=`<g data-play="${base+i0}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="21" fill="${hot?'var(--accent)':'var(--panel)'}" stroke="var(--accent)" stroke-width="${hot?3:1.6}"/><text x="${x}" y="${y+1}" text-anchor="middle" class="${hot?'':'ink'} big" style="${hot?'fill:var(--panel)':''}">${steps.map(stepName).slice(0,2).join(',')}${steps.length>2?'…':''}</text><text x="${x}" y="${y+12}" text-anchor="middle" style="font-size:9px;${hot?'fill:var(--panel)':''}">${ratioOf(a,b)}</text>${Math.abs(err)>0.5?`<text x="${x}" y="${y+35}" text-anchor="middle" style="font-size:9.5px">${fmtC(err)}</text>`:''}<title>${steps.map(stepName).join(', ')}: ${ratioOf(a,b)}${Math.abs(err)>0.5?` (approx., ${fmtC(err)}¢)`:' (exact)'}</title></g>`;
+  }
+  s+=`<text x="20" y="350">→ ×3/2 (pure fifth) · ↗ ×5/4 (pure major third) · numbers under a node = how far the real note is from that ratio</text>`;
+  return s+'</svg></div>';
+}
+
+/* ---- Table ---- */
+function renderTable(){
+  const t=A();
+  let s=`<div class="tbl-scroll"><table><thead><tr><th>Step</th><th>Value</th><th>Cents</th><th>Step size</th><th>Nearest 12-TET</th><th>Deviation</th><th>Hz</th></tr></thead><tbody>`;
+  t.cents.forEach((c,i)=>{
+    const nx=i<t.N-1?t.cents[i+1]:t.period,near=Math.round(c/100),dev=c-100*near;
+    s+=`<tr><td>${stepName(i)}${pianoMode()?'':''}</td><td>${t.labels[i]}</td><td>${c.toFixed(2)}</td><td>${(nx-c).toFixed(2)}</td><td>${NAMES[mod(S.root+near,12)]}</td><td style="color:${Math.abs(dev)<0.05?'inherit':dev>0?'var(--sharp)':'var(--flat)'}">${fmtC(dev)}</td><td>${(rootFreq()*2**(c/1200)).toFixed(2)}</td></tr>`;
+  });
+  s+=`<tr><td>period</td><td>${t.periodLabel}</td><td>${t.period.toFixed(2)}</td><td></td><td></td><td></td><td>${(rootFreq()*2**(t.period/1200)).toFixed(2)}</td></tr>`;
+  return s+'</tbody></table></div>';
+}
+
+/* clicks inside analysis views */
+$('view').addEventListener('click',e=>{
+  const dy=e.target.closest('[data-dyad]'); if(dy){playKeys(dy.dataset.dyad.split(',').map(Number),1.4);return;}
+  const pl=e.target.closest('[data-play]'); if(pl){playKeys([+pl.dataset.play],1.0);return;}
+  const sv=e.target.closest('#dissSvg');
+  if(sv&&dissGeom){
+    const r=sv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*dissGeom.W,c=Math.max(0,Math.min(dissGeom.P,(x-dissGeom.L)/dissGeom.pw*dissGeom.P));
+    const t=audio().currentTime;voice(dissGeom.f0,.24,t).stop(t+1.5);voice(dissGeom.f0*2**(c/1200),.24,t).stop(t+1.5);
+    $('viewCap').textContent=`Playing ${c.toFixed(0)}¢ (${simpleRatio(c)||'no simple ratio nearby'}) above the root. `+CAPS.diss;
+  }
+});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;S.tab=b.dataset.tab;try{localStorage.setItem('tl-tab',S.tab);}catch(err){}renderView();});
+
+/* =========================================================
+   Progressions
+   ========================================================= */
+const PROGS=[
+  {name:'I – IV – V – I',sub:'cadence',ch:[[-12,0,4,7],[-7,0,5,9],[-5,-1,2,7],[-12,0,4,7]]},
+  {name:'I – vi – IV – V',sub:'pop',ch:[[-12,0,4,7],[-15,-3,0,4],[-7,0,5,9],[-5,-1,2,7]]},
+  {name:'ii – V7 – I',sub:'jazz',ch:[[-10,2,5,9],[-5,-1,2,5],[-12,0,4,7]]},
+  {name:'I – vi – ii – V – I',sub:'comma pump',ch:[[-12,0,4,7],[-15,-3,0,4],[-10,-3,2,5],[-5,-1,2,7],[-12,0,4,7]]},
+];
+function semiToKey(m){
+  if(pianoMode()) return S.root+m;
+  const t=A(),tot=m*100,p=Math.floor(tot/t.period),rem=tot-p*t.period;
+  let bs=0,be=1e9;[...t.cents,t.period].forEach((c,s)=>{const e=Math.abs(c-rem);if(e<be){be=e;bs=s;}});
+  return p*t.N+bs;
+}
+let progTimers=[];
+function playProg(p){
+  progTimers.forEach(clearTimeout);progTimers=[];
+  const c=audio(),dur=1.15,gap=1.3,t0=c.currentTime+0.05,keysets=p.ch.map(ch=>ch.map(semiToKey));
+  const passes=[false]; if($('progCompare').checked) passes.push(true);
+  const bName=pianoMode()?B().short:'12-TET';
+  passes.forEach((useB,pi)=>{
+    const tp=t0+pi*(p.ch.length*gap+0.5);
+    keysets.forEach((ks,ci)=>{
+      const tt=tp+ci*gap;
+      let fs=useB?(pianoMode()?ks.map(k=>tunedFreq(B(),k)):p.ch[ci].map(m=>rootFreq()*2**(m/12))):ks.map(k=>tunedFreq(A(),k));
+      if(S.adaptive&&!useB) fs=adaptFreqs(fs).map(x=>x.f);
+      fs.forEach(f=>voice(f,.2,tt).stop(tt+dur));
+      progTimers.push(setTimeout(()=>{ks.forEach(k=>keyDown(k,true));$('progNow').textContent=`▶ ${p.name} · chord ${ci+1} · ${useB?bName:A().short+(S.adaptive?' + adaptive JI':'')}`;},(tt-c.currentTime)*1000));
+      progTimers.push(setTimeout(()=>ks.forEach(k=>{if(![...held.values()].some(x=>x.k===k))keyDown(k,false);}),(tt+dur-c.currentTime)*1000));
+    });
+  });
+  progTimers.push(setTimeout(()=>$('progNow').textContent='',(t0+passes.length*(p.ch.length*gap+0.5)-c.currentTime)*1000));
+}
+$('progs').innerHTML=PROGS.map((p,i)=>`<button class="btn" data-prog="${i}"><span>${p.name}</span><span>${p.sub}</span></button>`).join('');
+$('progs').addEventListener('click',e=>{const b=e.target.closest('[data-prog]');if(b)playProg(PROGS[+b.dataset.prog]);});
+
+/* =========================================================
+   Scale editor + Scala import/export
+   ========================================================= */
+const fmtLabel=s=>{s=s.split(/\s+/)[0];if(s.includes('/'))return s;if(/c$/i.test(s)||s.includes('.'))return parseFloat(s).toFixed(1)+'¢';return s+'/1';};
+function buildFromText(name,text){
+  const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith('!'));
+  if(!lines.length) return {err:'Enter at least one pitch. The last line is the period, for example 2/1.'};
+  if(lines.length>72) return {err:'Use 72 notes per period or fewer.'};
+  const vals=lines.map(parsePitch),bad=vals.map((v,i)=>isNaN(v)||v<=0?i+1:0).filter(Boolean);
+  if(bad.length) return {err:`Line ${bad.join(', ')} isn't a pitch. Write a ratio (7/4), cents with a dot (968.826) or a whole number (2).`};
+  const period=vals.at(-1),steps=vals.slice(0,-1);
+  if(steps.some(v=>v>=period)) return {err:'Every pitch must be below the period on the last line.'};
+  const pairs=[[0,'1/1'],...steps.map((v,i)=>[v,fmtLabel(lines[i])])].sort((a,b)=>a[0]-b[0]);
+  const pl=lines.at(-1).split(/\s+/)[0];
+  return {t:T({id:'custom',name:name||'My scale',short:name||'My scale',group:'custom',desc:'Your own scale from the scale editor.',
+    cents:pairs.map(p=>p[0]),labels:pairs.map(p=>p[1]),period,periodLabel:pl.includes('/')?pl:fmtLabel(pl)})};
+}
+function parseScl(text){
+  const lines=text.split(/\r?\n/).filter(l=>!l.trim().startsWith('!'));
+  const name=(lines[0]||'').trim()||'Imported scale',n=parseInt(lines[1],10);
+  if(!(n>0)) return {err:'This file has no note count on its second line, so it is not a valid .scl file.'};
+  const pitches=lines.slice(2).map(l=>l.trim()).filter(Boolean).slice(0,n);
+  if(pitches.length<n) return {err:`The file says ${n} notes but lists ${pitches.length}.`};
+  return {name,lines:pitches.map(p=>p.split(/\s+/)[0])};
+}
+const sclLine=(lbl,c)=>lbl.includes('/')?lbl:c.toFixed(5);
+function sclLinesOf(t){return [...t.cents.slice(1).map((c,i)=>sclLine(t.labels[i+1],c)),t.periodLabel.includes('/')?t.periodLabel:t.period.toFixed(5)];}
+function toScl(t){const ls=sclLinesOf(t);return ['! '+t.name.replace(/[^\w-]+/g,'_')+'.scl','!',t.name,' '+ls.length,'!',...ls.map(l=>' '+l),''].join('\n');}
+function setStatus(msg,err){const el=$('edStatus');el.textContent=msg;el.className='status '+(err?'err':'ok');}
+function readEditor(){
+  const r=buildFromText($('edName').value.trim(),$('edText').value);
+  if(r.err){setStatus(r.err,true);return null;}
+  S.customT=r.t; setStatus(`✓ ${r.t.N} notes per ${r.t.periodLabel}`);
+  const opt=$('selA').querySelector('option[value="custom"]'); if(opt) opt.textContent=r.t.name;
+  return r.t;
+}
+let edTimer;
+$('edText').addEventListener('input',()=>{clearTimeout(edTimer);edTimer=setTimeout(()=>{if(readEditor()&&S.a==='custom')renderAll();},250);});
+$('edName').addEventListener('input',()=>{if(readEditor()&&S.a==='custom'){$('descA').textContent=A().desc;renderView();}});
+$('edUse').onclick=()=>{if(readEditor()){S.a='custom';$('selA').value='custom';renderAll();}};
+$('edLoad').onclick=()=>{const t=A();$('edName').value=t.id==='custom'?t.name:t.short+' (edited)';$('edText').value=sclLinesOf(t).join('\n');readEditor();};
+$('sclFile').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{const r=parseScl(String(rd.result));if(r.err){setStatus(r.err,true);return;}$('edName').value=r.name;$('edText').value=r.lines.join('\n');if(readEditor()){S.a='custom';$('selA').value='custom';renderAll();}};
+  rd.readAsText(f); e.target.value='';
+});
+$('sclCopy').onclick=()=>{
+  const t=readEditor(); if(!t) return; const txt=toScl(t),out=$('sclOut');
+  navigator.clipboard?.writeText(txt).then(()=>{setStatus('✓ Copied in .scl format');out.hidden=true;})
+    .catch(()=>{out.hidden=false;out.value=txt;out.focus();out.select();setStatus('Copy was blocked. The text is selected below; press Ctrl+C.');})
+    ?? (out.hidden=false,out.value=txt,out.select());
+};
+let framed=true; try{framed=window.self!==window.parent;}catch(e){framed=true;}
+if(!framed){$('sclSave').hidden=false;$('sclSave').onclick=()=>{const t=readEditor();if(!t)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([toScl(t)],{type:'text/plain'}));a.download=t.name.replace(/[^\w-]+/g,'_')+'.scl';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);};}
+
+/* =========================================================
+   Controls wiring
+   ========================================================= */
+function buildSelects(){
+  const groups=[['12','12 notes per octave'],['edo','Equal divisions of the octave'],['world','Beyond 12 notes'],['custom','Your scale']];
+  $('selA').innerHTML=groups.map(([g,lbl])=>`<optgroup label="${lbl}">${g==='custom'?`<option value="custom">${S.customT.name}</option>`:LIB.filter(t=>t.group===g).map(t=>`<option value="${t.id}">${t.name}</option>`).join('')}</optgroup>`).join('');
+  $('selB').innerHTML=LIB.filter(t=>t.group==='12').map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
+  $('root').innerHTML=NAMES.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
+  $('timbre').innerHTML=Object.entries(TIMBRES).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+  $('selA').value=S.a; $('selB').value=S.b; $('timbre').value=S.timbre;
+}
+function renderAll(){
+  allOff();
+  const pm=pianoMode();
+  $('descA').textContent=A().desc;
+  $('selB').disabled=!pm;
+  $('descB').textContent=pm?B().desc:'Tuning A is not a 12-note octave scale, so each note is compared with the nearest 12-TET pitch.';
+  if(S.last>=keyCount()) S.last=Math.min(4,keyCount()-1);
+  buildKeyboard(); updateReadout(); renderView();
+}
+$('selA').onchange=e=>{S.a=e.target.value;if(S.a==='custom'&&!readEditor()){S.a='just';e.target.value='just';}renderAll();};
+$('selB').onchange=e=>{S.b=e.target.value;renderAll();};
+$('root').onchange=e=>{S.root=+e.target.value;renderAll();};
+$('ref').onchange=e=>{const v=parseFloat(e.target.value);if(v>=380&&v<=480){S.ref=v;renderAll();}else e.target.value=S.ref;};
+$('adaptive').onchange=e=>{S.adaptive=e.target.checked;retune();updateHeld();};
+$('hearSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('hearSeg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));S.hear=b.dataset.v;});
+$('timbre').onchange=e=>{S.timbre=e.target.value;if(S.tab==='diss')renderView();};
+const SL={stretch:v=>v.toFixed(3)+(Math.abs(v-2)<0.001?' (harmonic)':''),atk:v=>Math.round(v*1000)+' ms',dec:v=>v.toFixed(2)+' s',sus:v=>Math.round(v*100)+'%',rel:v=>v.toFixed(2)+' s',room:v=>Math.round(v*100)+'%',vol:v=>Math.round(v*100)+'%'};
+for(const [id,fmt] of Object.entries(SL)){
+  const el=$(id),out=$('o-'+id),set=()=>{S[id]=parseFloat(el.value);out.textContent=fmt(S[id]);};
+  set(); el.addEventListener('input',()=>{set();
+    if(id==='room')setRoom();
+    if(id==='vol'&&master)master.gain.setTargetAtTime(S.vol,ctx.currentTime,0.02);
+    if(id==='stretch'&&S.tab==='diss'){clearTimeout(el._t);el._t=setTimeout(renderView,60);}
+  });
+}
+
+/* MIDI */
+function onMidi(e){const [st,n,v]=e.data,cmd=st&0xf0;if(cmd===0x90&&v>0)noteOn('m'+n,n-60);else if(cmd===0x80||(cmd===0x90&&v===0))noteOff('m'+n);}
+$('midiBtn').onclick=async()=>{
+  const st=$('midiState');
+  try{
+    if(!navigator.requestMIDIAccess) throw new Error('none');
+    const m=await navigator.requestMIDIAccess(); let n=0;
+    m.inputs.forEach(inp=>{n++;inp.onmidimessage=onMidi;});
+    st.textContent=n?`${n} MIDI input${n>1?'s':''} connected. Middle C plays the first key.`:'No MIDI devices found. Plug one in and press again.';
+  }catch(err){st.textContent='MIDI is blocked in this view. It works when you open the downloaded app in Chrome or Edge.';}
+};
+
+/* =========================================================
+   Boot
+   ========================================================= */
+$('edText').value=sclLinesOf(getT('sept')).join('\n'); $('edName').value='My scale';
+S.customT=buildFromText('My scale',$('edText').value).t; setStatus('');
+buildSelects(); renderAll();
+</script>
+</body>
+</html>
