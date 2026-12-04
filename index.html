@@ -140,8 +140,25 @@ td{font-family:var(--mono)}
 .filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 code{font-family:var(--mono);font-size:.9em;background:var(--sunk);padding:1px 5px;border-radius:4px}
 
-@media (max-width:900px){.main,.lower{grid-template-columns:1fr}}
-@media (max-width:520px){.readout{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+/* Tuner */
+.tuner-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px 28px;margin-bottom:14px}
+.tsrc .btn[aria-pressed="true"]{background:var(--accent);color:var(--panel);border-color:var(--accent);font-weight:700}
+.tsrc .btn:disabled{opacity:.5;cursor:default}
+.lvl{position:relative;height:10px;border-radius:5px;background:var(--sunk);border:1px solid var(--line);overflow:hidden;margin-top:10px}
+.lvl i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--good)}
+.lvl i.hot{background:var(--bad)}
+.lvl b{position:absolute;top:0;bottom:0;width:1px;background:var(--muted)}
+.thint{font-size:12.5px;color:var(--sharp);min-height:18px;margin-top:4px}
+.tsub2{font-family:var(--mono);font-size:13px;margin-top:4px}
+.tswara{font-family:var(--display);font-size:17px;font-weight:700;color:var(--accent);margin-top:4px;min-height:24px}
+.tpend{margin-top:8px;font-size:13px;background:var(--sunk);border-radius:7px;padding:8px 10px}
+.tzone{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--good) 26%,transparent)}
+.needle.ok{background:var(--good)} .needle.warn{background:var(--sharp)} .needle.bad{background:var(--bad)} .needle.idle{opacity:.25;background:var(--muted)}
+#tgraph{width:100%;height:240px;display:block;border-radius:7px;background:var(--sunk)}
+#tgraph.seek{cursor:pointer}
+
+@media (max-width:900px){.main,.lower,.tuner-grid{grid-template-columns:1fr}}
+@media (max-width:520px){.readout{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}#tgraph{height:200px}}
 @media (prefers-reduced-motion:reduce){.needle,.switch .track,.switch .track::after{transition:none}}
 </style>
 </head>
@@ -205,6 +222,64 @@ code{font-family:var(--mono);font-size:.9em;background:var(--sunk);padding:1px 5
       <div class="legend"><span><i style="background:var(--accent)"></i>Tuning A fundamentals</span><span><i style="background:var(--bcol)"></i>Tuning B fundamentals</span><span><i style="background:var(--muted)"></i>Bottom strip: loudness wobble. Flat = unison, waves = beating.</span></div>
     </section>
   </div>
+
+  <section class="panel" aria-label="Tuner" id="tuner">
+    <h2>Tuner</h2>
+    <div class="tuner-grid">
+      <div>
+        <div class="label">Input source</div>
+        <div class="row tsrc">
+          <button class="btn" id="tMic" aria-pressed="false">Microphone</button>
+          <button class="btn" id="tTab" aria-pressed="false">Browser tab (e.g. YouTube)</button>
+          <span class="btn filebtn" id="tFileBtn" aria-pressed="false">Audio file<input type="file" id="tFile" accept="audio/*" aria-label="Audio file"></span>
+          <button class="btn" id="tStop">Stop</button>
+        </div>
+        <div class="row" id="tFileCtl" hidden style="margin-top:8px">
+          <button class="btn" id="tPlay">Pause</button>
+          <span class="desc" id="tFileInfo" style="margin:0"></span>
+        </div>
+        <div class="status" id="tStatus" aria-live="polite"></div>
+        <div class="lvl" aria-hidden="true"><i id="tLvl"></i><b id="tGateMark"></b></div>
+        <div class="thint" id="tQuiet" aria-live="polite"></div>
+        <p class="desc">One melody at a time works best (voice, flute, violin, sitar). Chords and drums confuse pitch detection.</p>
+      </div>
+      <div>
+        <label class="label" for="tTonic">Sa / tonic (Hz)</label>
+        <div class="row">
+          <input id="tTonic" type="number" min="20" max="2000" step="0.01" style="width:130px">
+          <button class="btn" id="tUseRoot">Use Root</button>
+          <button class="btn" id="tDetect">Detect Sa</button>
+        </div>
+        <div class="tpend" id="tPend" hidden aria-live="polite"><span id="tPendTxt"></span>
+          <div class="row" style="margin-top:6px"><button class="btn primary" id="tPendOk">Use as Sa</button><button class="btn" id="tPendNo">Cancel</button></div>
+        </div>
+        <p class="desc">The tuner names each note against Tuning A, measured from this tonic, so Sa can be any frequency. Detect Sa listens for 4 seconds and picks the steadiest pitch.</p>
+      </div>
+    </div>
+    <div class="readout">
+      <div>
+        <div class="label">Nearest step · <span id="tTname"></span></div>
+        <div class="note-big" id="tStep">—</div>
+        <div class="tswara" id="tSwara"></div>
+        <div class="step-lbl" id="tStepSub"></div>
+        <div class="tsub2" id="tEt"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Detected</div><div class="v" id="tHz">—</div></div>
+        <div class="stat"><div class="k">Target</div><div class="v" id="tTarget">—</div></div>
+        <div class="stat"><div class="k">Above tonic</div><div class="v" id="tAbove">—</div></div>
+        <div class="stat"><div class="k">Confidence</div><div class="v" id="tConf">—</div></div>
+      </div>
+      <div class="meter">
+        <div class="label">Cents from the nearest step of Tuning A</div>
+        <div class="meter-track" id="tmeter"><div class="tzone" style="left:45%;width:10%"></div><div class="needle idle" id="tneedle" style="left:50%"></div></div>
+        <div class="caption" id="tCaption"></div>
+      </div>
+    </div>
+    <div class="label" style="margin-top:14px">Pitch over time</div>
+    <canvas id="tgraph" aria-label="Detected pitch over time, against the steps of Tuning A"></canvas>
+    <div class="desc" id="tGraphCap">Horizontal lines are the steps of Tuning A above the tonic.</div>
+  </section>
 
   <section class="panel" aria-label="Keyboard">
     <div class="kb-scroll"><div id="kb"></div></div>
@@ -951,7 +1026,7 @@ function renderAll(){
   $('selB').disabled=!pm;
   $('descB').textContent=pm?B().desc:'Tuning A is not a 12-note octave scale, so each note is compared with the nearest 12-TET pitch.';
   if(S.last>=keyCount()) S.last=Math.min(4,keyCount()-1);
-  buildKeyboard(); updateReadout(); renderView();
+  buildKeyboard(); updateReadout(); renderView(); tunerRefresh();
 }
 $('selA').onchange=e=>{S.a=e.target.value;if(S.a==='custom'&&!readEditor()){S.a='just';e.target.value='just';}renderAll();};
 $('selB').onchange=e=>{S.b=e.target.value;renderAll();};
@@ -981,6 +1056,403 @@ $('midiBtn').onclick=async()=>{
     st.textContent=n?`${n} MIDI input${n>1?'s':''} connected. Middle C plays the first key.`:'No MIDI devices found. Plug one in and press again.';
   }catch(err){st.textContent='MIDI is blocked in this view. It works when you open the downloaded app in Chrome or Edge.';}
 };
+
+/* =========================================================
+   Tuner: YIN pitch detection, matched to Tuning A
+   ========================================================= */
+/* TUNER-CORE-START: pure maths, no DOM (unit-tested on its own) */
+const FFT_T={};
+function fftTab(n){
+  if(FFT_T[n]) return FFT_T[n];
+  const lg=Math.round(Math.log2(n)),rev=new Uint32Array(n),cs=new Float64Array(n/2),sn=new Float64Array(n/2);
+  for(let i=0;i<n;i++){let r=0;for(let b=0;b<lg;b++) r|=((i>>b)&1)<<(lg-1-b);rev[i]=r;}
+  for(let i=0;i<n/2;i++){cs[i]=Math.cos(2*Math.PI*i/n);sn[i]=Math.sin(2*Math.PI*i/n);}
+  return FFT_T[n]={rev,cs,sn};
+}
+/* In-place radix-2 FFT (n a power of 2). inv=true is the unscaled inverse. */
+function fft(re,im,inv){
+  const n=re.length,{rev,cs,sn}=fftTab(n),sg=inv?1:-1;
+  for(let i=0;i<n;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+  for(let size=2;size<=n;size<<=1){
+    const half=size>>1,step=n/size;
+    for(let i=0;i<n;i+=size) for(let j=0,k=0;j<half;j++,k+=step){
+      const wr=cs[k],wi=sg*sn[k],a=i+j,b=a+half,tr=re[b]*wr-im[b]*wi,ti=re[b]*wi+im[b]*wr;
+      re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;
+    }
+  }
+}
+/* YIN (de Cheveigné & Kawahara 2002). The difference function
+   d(τ) = Σ (x_j − x_{j+τ})² over a window of W samples is computed as
+   energy(0) + energy(τ) − 2·xcorr(τ), with the cross-correlation done by FFT,
+   so a 4096-sample frame costs two FFTs instead of W × τmax multiplies.
+   Returns {f (Hz, 0 = none), clarity (1 − CMNDF at the chosen lag), rms}. */
+function makeDetector(N,sr,fmin=60,fmax=1500,thr=0.15){
+  const maxTau=Math.min(Math.ceil(sr/fmin)+1,(N>>1)-2),minTau=Math.max(2,Math.floor(sr/fmax)),W=N-maxTau;
+  const x=new Float64Array(N),re=new Float64Array(N),im=new Float64Array(N),pr=new Float64Array(N),pi=new Float64Array(N);
+  const qr=new Float64Array(N),qi=new Float64Array(N),d=new Float64Array(maxTau+2),cm=new Float64Array(maxTau+2),en=new Float64Array(maxTau+2);
+  /* Band-limited cross-correlation at a fractional lag, with its 1st and 2nd derivatives,
+     summed straight from the cross-spectrum (trigonometric interpolation). */
+  const corr=tau=>{
+    const w=2*Math.PI*tau/N,cr=Math.cos(w),ci=Math.sin(w),sr2=Math.cos(2*Math.PI*tau),si2=-Math.sin(2*Math.PI*tau);
+    let zr=1,zi=0,r0=0,r1=0,r2=0;
+    for(let k=0;k<N;k++){
+      let ur=zr,ui=zi,om=2*Math.PI*k/N;
+      if(k>N/2){ur=zr*sr2-zi*si2;ui=zr*si2+zi*sr2;om-=2*Math.PI;}   // negative frequencies
+      const vr=qr[k]*ur-qi[k]*ui,vi=qr[k]*ui+qi[k]*ur;
+      r0+=vr; r1-=om*vi; r2-=om*om*vr;
+      const t=zr*cr-zi*ci; zi=zr*ci+zi*cr; zr=t;
+    }
+    return [r0/N,r1/N,r2/N];
+  };
+  return buf=>{
+    let mean=0;for(let i=0;i<N;i++) mean+=buf[i]; mean/=N;
+    let ss=0;for(let i=0;i<N;i++){const v=buf[i]-mean;x[i]=v;ss+=v*v;}
+    const rms=Math.sqrt(ss/N);
+    if(rms<1e-7) return {f:0,clarity:0,rms};
+    for(let i=0;i<N;i++){re[i]=i<W?x[i]:0;im[i]=x[i];}
+    fft(re,im,false);
+    /* One complex FFT carries both real signals: a = window (real part), b = whole frame (imag part). */
+    for(let k=0;k<N;k++){
+      const j=(N-k)&(N-1),zr=re[k],zi=im[k],wr=re[j],wi=-im[j];
+      const ar=(zr+wr)/2,ai=(zi+wi)/2,br=(zi-wi)/2,bi=-(zr-wr)/2;
+      pr[k]=qr[k]=ar*br+ai*bi; pi[k]=qi[k]=ar*bi-ai*br;        // conj(A)·B
+    }
+    fft(pr,pi,true);
+    let e0=0;for(let i=0;i<W;i++) e0+=x[i]*x[i];
+    let e=e0;
+    for(let t=0;t<=maxTau+1;t++){en[t]=e;d[t]=Math.max(0,e0+e-2*pr[t]/N);e+=x[t+W]*x[t+W]-x[t]*x[t];}
+    cm[0]=1;let run=0;
+    for(let t=1;t<=maxTau+1;t++){run+=d[t];cm[t]=run>0?d[t]*t/run:1;}
+    let tau=-1;
+    for(let t=minTau;t<=maxTau;t++) if(cm[t]<thr){while(t+1<=maxTau&&cm[t+1]<cm[t]) t++;tau=t;break;}
+    if(tau<0){tau=minTau;for(let t=minTau+1;t<=maxTau;t++) if(cm[t]<cm[tau]) tau=t;}
+    if(tau>=maxTau) return {f:0,clarity:0,rms};   // below fmin
+    /* Parabolic interpolation on the raw difference function (less biased than on the CMNDF). */
+    const a=d[tau-1],b=d[tau],c=d[tau+1],den=a-2*b+c;
+    let T=tau+(den>0?Math.max(-1,Math.min(1,(a-c)/(2*den))):0);
+    /* Parabolas are biased when the signal has strong high harmonics, so polish the lag with
+       Newton steps on d(τ) = e0 + e(τ) − 2r(τ): r exact (band-limited), e(τ) locally quadratic. */
+    const e1=(en[tau+1]-en[tau-1])/2,e2=en[tau+1]-2*en[tau]+en[tau-1];
+    for(let it=0;it<3;it++){
+      const [,r1,r2]=corr(T),u=T-tau,g1=e1+e2*u-2*r1,g2=e2-2*r2;
+      if(!(g2>0)) break;
+      const nt=T-g1/g2; if(Math.abs(nt-tau)>1.5) break;
+      const done=Math.abs(nt-T)<1e-6; T=nt; if(done) break;
+    }
+    return {f:sr/T,clarity:1-cm[tau],rms};
+  };
+}
+const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n%2?s[n>>1]:(s[n/2-1]+s[n/2])/2;};
+/* Median of the last n frames (NaN = no pitch); needs `need` valid frames, else NaN. */
+function makeSmoother(n=5,need=3){
+  const h=[];
+  return c=>{h.push(c);if(h.length>n) h.shift();const v=h.filter(Number.isFinite);return v.length>=need?median(v):NaN;};
+}
+/* Match frequency f to tuning t measured from tonic (Hz). Folds by t.period, so 3:1 works too. */
+function tunerMatch(t,tonic,f){
+  const c=cents(f/tonic),P=t.period,p=Math.floor(c/P),r=c-p*P;
+  let step=0,per=p,err=r;
+  for(let i=1;i<t.N;i++){const e=r-t.cents[i];if(Math.abs(e)<Math.abs(err)){err=e;step=i;}}
+  if(Math.abs(r-P)<Math.abs(err)){err=r-P;step=0;per=p+1;}
+  return {c,step,per,err,label:t.labels[step],target:tonic*2**((per*P+t.cents[step])/1200)};
+}
+const fmtErr=e=>{const r=Math.round(e*10)/10;return Math.abs(r)<0.05?'0¢':(r>0?'+':'−')+Math.abs(r).toFixed(1)+'¢';};
+const tunerText=m=>`${m.label}, ${fmtErr(m.err)}`;
+/* Swara names for the 22 śruti, in the order of the 'shruti' tuning's ratios. */
+const SHRUTI_SWARA=['Sa','ati-komal Re','komal Re','shuddha Re (low)','shuddha Re','ati-komal Ga','komal Ga','shuddha Ga','tivra Ga',
+  'shuddha Ma','ekashruti Ma','tivra Ma','tivratara Ma','Pa','ati-komal Dha','komal Dha','shuddha Dha (low)','shuddha Dha',
+  'ati-komal Ni','komal Ni','shuddha Ni','tivra Ni'];
+const swaraOf=(t,i)=>t.id==='shruti'?SHRUTI_SWARA[i]:'';
+/* Tonic finder: pitches (cents re A440) folded into one octave, 10¢ bins, strongest
+   bin (with neighbours), refined by the cluster's median; octave = the cluster's most common one. */
+function detectTonic(cs){
+  const v=cs.filter(Number.isFinite); if(v.length<12) return null;
+  const NB=120,h=new Float64Array(NB);
+  for(const c of v) h[Math.floor(mod(c,1200)/10)%NB]++;
+  let best=0,bv=-1;
+  for(let b=0;b<NB;b++){const s=h[(b+NB-1)%NB]*.5+h[b]+h[(b+1)%NB]*.5;if(s>bv){bv=s;best=b;}}
+  const centre=best*10+5,off=c=>{let x=mod(c-centre,1200);return x>600?x-1200:x;};
+  const near=v.filter(c=>Math.abs(off(c))<=30); if(near.length<8) return null;
+  const fine=centre+median(near.map(off)),cnt={};
+  for(const c of near){const o=Math.round((c-fine)/1200);cnt[o]=(cnt[o]||0)+1;}
+  const o=+Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0];
+  return fine+1200*o;
+}
+/* TUNER-CORE-END */
+
+const TU={src:null,gen:0,stream:null,nodes:[],an:null,buf:null,det:null,smooth:null,raf:0,
+  tonic:261.63,tonicCustom:false,hist:[],now:0,cur:null,lvl:0,lastText:0,lastDraw:0,detect:null,pending:null,gBase:null,file:null};
+const TGATE=0.006,TCLAR=0.85,TWIN=10000;
+const rm=window.matchMedia?matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
+const tg=$('tgraph'),tg2=tg.getContext('2d'),tneedle=$('tneedle');
+[-50,-25,0,25,50].forEach(c=>{const x=(c+50);$('tmeter').insertAdjacentHTML('beforeend',`<div class="tick${c===0?' zero':''}" style="left:${x}%"></div><div class="tl" style="left:${x}%">${c>0?'+':''}${c}</div>`);});
+$('tGateMark').style.left=((20*Math.log10(TGATE)+60)/60*100)+'%';
+
+function tStatus(msg,err){const el=$('tStatus');el.textContent=msg||'';el.className='status'+(err?' err':msg?' ok':'');}
+function setSrc(s){
+  TU.src=s;
+  [['mic','tMic'],['tab','tTab'],['file','tFileBtn']].forEach(([k,id])=>$(id).setAttribute('aria-pressed',s===k));
+  $('tFileCtl').hidden=s!=='file';
+}
+function tunerGraph(){
+  const c=audio(),an=c.createAnalyser(),sink=c.createGain();
+  an.fftSize=4096; an.smoothingTimeConstant=0; sink.gain.value=0;
+  an.connect(sink); sink.connect(c.destination);     // silent sink keeps the analyser pulled; nothing audible
+  TU.an=an; TU.nodes.push(an,sink); TU.buf=new Float32Array(4096);
+  TU.det=makeDetector(4096,c.sampleRate); TU.smooth=makeSmoother(); TU.hist=[]; TU.gBase=null; TU.cur=null;
+  return an;
+}
+function stopTuner(msg,err){
+  TU.gen++;
+  cancelAnimationFrame(TU.raf); TU.raf=0;
+  const F=TU.file;
+  if(F&&F.src){F.src.onended=null;try{F.src.stop();}catch(e){}}
+  if(TU.stream){TU.stream.getTracks().forEach(t=>{t.onended=null;t.stop();});TU.stream=null;}
+  TU.nodes.forEach(n=>{try{n.disconnect();}catch(e){}}); TU.nodes=[];
+  TU.an=null; TU.file=null; TU.cur=null; TU.lvl=0;
+  if(TU.detect) endDetectUI();
+  TU.detect=null;
+  setSrc(null); tg.classList.remove('seek');
+  updateTunerReadout(); updateLevel(); drawTGraph(); tStatus(msg,err);
+}
+function startLoop(){cancelAnimationFrame(TU.raf);TU.raf=requestAnimationFrame(tLoop);}
+function attachStream(st,what){
+  TU.stream=st;
+  const s=ctx.createMediaStreamSource(st); s.connect(tunerGraph()); TU.nodes.push(s);   // analyser only: never to the speakers
+  st.getAudioTracks().forEach(t=>t.onended=()=>{if(TU.stream===st) stopTuner(`${what} stopped.`);});
+  tStatus(`Listening to the ${what.toLowerCase()}.`); startLoop();
+}
+const mediaErr=(e,what)=>e&&e.name==='NotAllowedError'?`${what} permission was denied or cancelled. Allow it in the browser's address bar and try again.`
+  :e&&e.name==='NotFoundError'?`No ${what.toLowerCase()} was found.`
+  :e&&e.name==='NotReadableError'?`The ${what.toLowerCase()} is busy in another app.`
+  :`Could not open the ${what.toLowerCase()}${e&&e.message?': '+e.message:'.'}`;
+$('tMic').onclick=async()=>{
+  stopTuner();
+  const md=navigator.mediaDevices;
+  if(!md||!md.getUserMedia){tStatus(window.isSecureContext===false?'The microphone needs a secure (https) page.':'This browser cannot record audio.',true);return;}
+  audio(); const gen=TU.gen; setSrc('mic'); tStatus('Waiting for microphone permission…');
+  let st;
+  try{st=await md.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});}
+  catch(e){if(gen===TU.gen){setSrc(null);tStatus(mediaErr(e,'Microphone'),true);}return;}
+  if(gen!==TU.gen){st.getTracks().forEach(t=>t.stop());return;}
+  attachStream(st,'Microphone');
+};
+$('tTab').onclick=async()=>{
+  stopTuner();
+  const md=navigator.mediaDevices;
+  if(!md||!md.getDisplayMedia){tStatus('Tab audio capture needs Chrome or Edge on a desktop computer.',true);return;}
+  audio(); const gen=TU.gen; setSrc('tab'); tStatus('Pick a tab and tick "Share tab audio"…');
+  let st;
+  try{st=await md.getDisplayMedia({video:true,audio:true});}
+  catch(e){if(gen===TU.gen){setSrc(null);tStatus(e&&e.name==='NotAllowedError'?'Tab sharing was cancelled or blocked.':mediaErr(e,'Tab'),true);}return;}
+  st.getVideoTracks().forEach(t=>t.stop());
+  if(gen!==TU.gen){st.getTracks().forEach(t=>t.stop());return;}
+  if(!st.getAudioTracks().length){st.getTracks().forEach(t=>t.stop());setSrc(null);tStatus("No audio shared. Pick a tab and tick 'Share tab audio' (Chrome/Edge on desktop only).",true);return;}
+  attachStream(new MediaStream(st.getAudioTracks()),'Tab');
+};
+$('tStop').onclick=()=>stopTuner('Stopped.');
+
+/* ---- Audio file: plays to the speakers and through the analyser; whole track analysed offline ---- */
+$('tFile').addEventListener('change',async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  stopTuner(); const c=audio(),gen=TU.gen; tStatus(`Decoding ${f.name}…`);
+  let buf;
+  try{
+    const ab=await f.arrayBuffer();
+    buf=await new Promise((res,rej)=>{const p=c.decodeAudioData(ab,res,rej);if(p&&p.then) p.then(res,rej);});
+  }catch(err){if(gen===TU.gen) tStatus(`Could not decode ${f.name}. Try MP3, WAV, OGG or M4A.`,true);return;}
+  if(gen!==TU.gen) return;
+  setSrc('file'); tunerGraph();
+  const out=c.createGain(); out.gain.value=1; out.connect(c.destination); TU.nodes.push(out);
+  TU.file={buf,name:f.name,out,src:null,offset:0,t0:0,playing:false,track:null,hop:0,progress:0,base:null,baseKey:''};
+  tg.classList.add('seek'); tStatus(`Playing ${f.name}. Click the graph to jump.`);
+  playFile(); startLoop(); analyseFile(TU.file,gen);
+});
+const filePos=F=>F.playing?Math.min(F.buf.duration,ctx.currentTime-F.t0):F.offset;
+function playFile(){
+  const F=TU.file; if(!F||F.playing) return;
+  if(F.offset>=F.buf.duration-0.05) F.offset=0;
+  const s=ctx.createBufferSource(); s.buffer=F.buf; s.connect(TU.an); s.connect(F.out);
+  s.onended=()=>{if(F.src===s){F.playing=false;F.offset=F.buf.duration;F.src=null;s.disconnect();fileBtn();}};
+  s.start(0,F.offset); F.src=s; F.t0=ctx.currentTime-F.offset; F.playing=true; fileBtn();
+}
+function pauseFile(){
+  const F=TU.file; if(!F||!F.playing) return;
+  F.offset=filePos(F); F.playing=false; const s=F.src; F.src=null;
+  s.onended=null; try{s.stop();}catch(e){} s.disconnect(); fileBtn();
+}
+function fileBtn(){const F=TU.file;if(F){$('tPlay').textContent=F.playing?'Pause':'Play';}}
+$('tPlay').onclick=()=>{const F=TU.file;if(!F)return;audio();F.playing?pauseFile():playFile();};
+const fmtT=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+async function analyseFile(F,gen){
+  const b=F.buf,sr=b.sampleRate,n=b.length,N=4096,hop=Math.round(sr*0.02),nch=b.numberOfChannels;
+  const mono=new Float32Array(n);
+  for(let ch=0;ch<nch;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++) mono[i]+=d[i]/nch;}
+  const frames=Math.max(0,Math.floor((n-N)/hop)+1),det=makeDetector(N,sr),sm=makeSmoother(),tr=new Float32Array(frames).fill(NaN);
+  let t0=performance.now();
+  for(let i=0;i<frames;i++){
+    const r=det(mono.subarray(i*hop,i*hop+N));
+    const ok=r.rms>=TGATE&&r.clarity>=TCLAR&&r.f>=60&&r.f<=1500;
+    const v=sm(ok?cents(r.f/440):NaN); if(i>=2) tr[i-2]=v;        // centred 5-frame median
+    if(performance.now()-t0>25){
+      F.progress=i/frames; await new Promise(res=>setTimeout(res,0));
+      if(gen!==TU.gen||TU.file!==F) return; t0=performance.now();
+    }
+  }
+  F.hop=hop/sr; F.off=N/2/sr; F.track=tr; F.progress=1; drawTGraph();
+}
+tg.addEventListener('click',e=>{
+  const F=TU.file; if(!F||!F.track) return;
+  const r=tg.getBoundingClientRect(),g=graphGeom(r.width,r.height),t=(e.clientX-r.left-g.L)/g.pw*F.buf.duration;
+  if(t<0||t>F.buf.duration) return;
+  const was=F.playing; pauseFile(); F.offset=t; if(was) playFile();
+});
+
+/* ---- Tonic ---- */
+function setTonic(f,custom){TU.tonic=f;TU.tonicCustom=custom;$('tTonic').value=f.toFixed(2);TU.gBase=null;updateTunerReadout();drawTGraph();}
+$('tTonic').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(v>=20&&v<=2000) setTonic(v,true);else e.target.value=TU.tonic.toFixed(2);});
+$('tUseRoot').onclick=()=>setTonic(rootFreq(),false);
+function tunerRefresh(){if(!TU.tonicCustom) TU.tonic=rootFreq();setTonic(TU.tonic,TU.tonicCustom);}
+const etName=f=>{const s=etSemis(f);return `${NAMES[mod(s,12)]}${4+Math.floor(s/12)} ${fmtErr(cents(f/etNearest(f)))}`;};
+function endDetectUI(){$('tDetect').disabled=false;$('tDetect').textContent='Detect Sa';}
+$('tDetect').onclick=()=>{
+  if(!TU.an){tStatus('Start an input first, then sing or play Sa and hold it.',true);return;}
+  $('tPend').hidden=true; TU.detect={until:performance.now()+4000,vals:[]}; $('tDetect').disabled=true;
+  tStatus('Listening for Sa: sing or play it and hold it steady.');
+};
+function finishDetect(){
+  const d=TU.detect; TU.detect=null; endDetectUI();
+  const c=detectTonic(d.vals);
+  if(c===null){tStatus('No steady pitch heard. Hold Sa for a few seconds and try again.',true);return;}
+  TU.pending=440*2**(c/1200); tStatus('');
+  $('tPendTxt').textContent=`Strongest steady pitch: ${fmtHz(TU.pending)} (12-TET ${etName(TU.pending)}).`;
+  $('tPend').hidden=false; $('tPendOk').focus();
+}
+$('tPendOk').onclick=()=>{$('tPend').hidden=true;if(TU.pending) setTonic(TU.pending,true);tStatus(`Sa set to ${fmtHz(TU.tonic)}.`);};
+$('tPendNo').onclick=()=>{$('tPend').hidden=true;TU.pending=null;};
+
+/* ---- Readout ---- */
+function periodName(t,p){
+  if(t.id==='shruti'&&Math.abs(p)<=2) return ['ati-mandra','mandra','madhya','tara','ati-tara'][p+2]+' saptak';
+  const w=Math.abs(t.period-1200)<1e-6?'octave':Math.abs(t.period-cents(3))<1e-6?'tritave':'period';
+  return p===0?`tonic ${w}`:`${p>0?'+':'−'}${Math.abs(p)} ${w}${Math.abs(p)>1?'s':''}`;
+}
+function updateLevel(){
+  const db=TU.lvl>0?20*Math.log10(TU.lvl):-100,el=$('tLvl');
+  el.style.width=Math.max(0,Math.min(100,(db+60)/60*100))+'%'; el.classList.toggle('hot',db>-3);
+  const paused=TU.src==='file'&&TU.file&&!TU.file.playing;
+  $('tQuiet').textContent=TU.an&&!paused&&TU.lvl<TGATE?'Too quiet: move closer or turn the source up.':'';
+}
+function updateTunerReadout(){
+  const t=A(),cur=TU.cur;
+  $('tTname').textContent=t.short;
+  if(!cur){
+    $('tStep').textContent='—'; $('tSwara').textContent=''; $('tEt').textContent='';
+    $('tStepSub').textContent=TU.an?'Listening… no steady pitch':'Choose an input above';
+    ['tHz','tTarget','tAbove','tConf'].forEach(id=>$(id).textContent='—');
+    tneedle.className='needle idle'; tneedle.style.left='50%'; $('tCaption').textContent='';
+    return;
+  }
+  const m=tunerMatch(t,TU.tonic,cur.f),a=Math.abs(m.err);
+  $('tStep').textContent=m.label; $('tSwara').textContent=swaraOf(t,m.step);
+  $('tStepSub').textContent=`Step ${m.step} of ${t.N} · ${periodName(t,m.per)}`;
+  $('tEt').textContent=`12-TET: ${etName(cur.f)}`;
+  $('tHz').textContent=fmtHz(cur.f); $('tTarget').textContent=fmtHz(m.target);
+  $('tAbove').textContent=fmtC(m.c)+'¢'; $('tConf').textContent=Math.round(cur.clarity*100)+'%';
+  tneedle.className='needle '+(a<=5?'ok':a<=20?'warn':'bad');
+  tneedle.style.left=(Math.max(-50,Math.min(50,m.err))+50)+'%';
+  $('tCaption').textContent=`${fmtErr(m.err)} · ${a<=5?'in tune with':m.err>0?'sharp of':'flat of'} ${m.label}${a>50?' (off the scale)':''}`;
+}
+
+/* ---- Main loop ---- */
+function tLoop(){
+  TU.raf=requestAnimationFrame(tLoop);
+  const an=TU.an; if(!an) return;
+  if(an.getFloatTimeDomainData) an.getFloatTimeDomainData(TU.buf);
+  else{const u=new Uint8Array(4096);an.getByteTimeDomainData(u);for(let i=0;i<4096;i++) TU.buf[i]=(u[i]-128)/128;}
+  const r=TU.det(TU.buf),now=performance.now();
+  TU.lvl=r.rms;
+  const ok=r.rms>=TGATE&&r.clarity>=TCLAR&&r.f>=60&&r.f<=1500;
+  const c=TU.smooth(ok?cents(r.f/440):NaN);
+  TU.now=now; TU.hist.push({t:now,c});
+  while(TU.hist.length&&TU.hist[0].t<now-TWIN-1000) TU.hist.shift();
+  TU.cur=Number.isFinite(c)?{f:440*2**(c/1200),clarity:r.clarity}:null;
+  if(TU.detect){
+    if(Number.isFinite(c)) TU.detect.vals.push(c);
+    $('tDetect').textContent=`Listening… ${Math.max(0,Math.ceil((TU.detect.until-now)/1000))}s`;
+    if(now>=TU.detect.until) finishDetect();
+  }
+  const slow=rm.matches;
+  if(now-TU.lastText>(slow?250:80)){TU.lastText=now;updateTunerReadout();updateLevel();
+    const F=TU.file; if(F) $('tFileInfo').textContent=`${F.name} · ${fmtT(filePos(F))} / ${fmtT(F.buf.duration)}${F.track?'':` · analysing ${Math.round(F.progress*100)}%`}`;}
+  if(!slow||now-TU.lastDraw>250){TU.lastDraw=now;drawTGraph();}
+}
+
+/* ---- Pitch-over-time graph ---- */
+const graphGeom=(w,h)=>({L:62,R:10,T0:10,B0:22,pw:w-72,ph:h-32});
+function drawTGraph(){
+  const w=tg.clientWidth,h=tg.clientHeight,dpr=window.devicePixelRatio||1; if(!w) return;
+  if(tg.width!==Math.round(w*dpr)||tg.height!==Math.round(h*dpr)){tg.width=Math.round(w*dpr);tg.height=Math.round(h*dpr);}
+  tg2.setTransform(dpr,0,0,dpr,0,0); tg2.clearRect(0,0,w,h);
+  const cs=getComputedStyle(document.documentElement),col=n=>cs.getPropertyValue(n).trim();
+  const t=A(),P=t.period,ton=cents(TU.tonic/440),{L,T0,pw,ph}=graphGeom(w,h);
+  const F=TU.file,fileMode=!!(F&&F.track);
+  /* points: [x, cents above tonic] */
+  let pts=[];
+  if(fileMode){const D=F.buf.duration;for(let i=0;i<F.track.length;i++) pts.push([L+(F.off+i*F.hop)/D*pw,F.track[i]-ton]);}
+  else if(TU.now) for(const p of TU.hist) pts.push([L+pw*(1-(TU.now-p.t)/TWIN),p.c-ton,p.t]);
+  /* which 1.5-period window to show */
+  if(fileMode){
+    const key=ton+'|'+P;
+    if(F.baseKey!==key){const v=[...F.track].filter(Number.isFinite).map(c=>c-ton);F.base=v.length?Math.round((median(v)-0.5*P)/P):0;F.baseKey=key;}
+    TU.gBase=F.base;
+  } else {
+    let last=NaN; for(let i=pts.length-1;i>=0;i--) if(Number.isFinite(pts[i][1])){last=pts[i][1];break;}
+    if(Number.isFinite(last)){
+      const lo=TU.gBase===null?NaN:TU.gBase*P-0.25*P;
+      if(!(last>=lo+0.05*P&&last<=lo+1.45*P)) TU.gBase=Math.round((last-0.5*P)/P);
+    }
+    if(TU.gBase===null) TU.gBase=0;
+  }
+  const lo=TU.gBase*P-0.25*P,hi=lo+1.5*P,Y=c=>T0+(hi-c)/(hi-lo)*ph;
+  /* step lines, labels thinned so they never overlap */
+  let minStep=P; for(let i=0;i<t.N;i++) minStep=Math.min(minStep,(i<t.N-1?t.cents[i+1]:P)-t.cents[i]);
+  const every=Math.max(1,Math.ceil(13/(minStep/(hi-lo)*ph)));
+  tg2.font='10.5px '+col('--mono'); tg2.textAlign='right'; tg2.textBaseline='middle';
+  for(let p=TU.gBase-1;p<=TU.gBase+2;p++) for(let i=0;i<t.N;i++){
+    const c=p*P+t.cents[i]; if(c<lo-0.01||c>hi+0.01) continue;
+    const y=Math.round(Y(c))+0.5;
+    tg2.strokeStyle=col(i===0?'--muted':'--line'); tg2.lineWidth=i===0?1.2:1;
+    tg2.beginPath(); tg2.moveTo(L,y); tg2.lineTo(L+pw,y); tg2.stroke();
+    if(i%every===0){tg2.fillStyle=col(i===0?'--ink':'--muted');tg2.fillText(t.labels[i],L-6,y);}
+  }
+  tg2.textAlign='left'; tg2.textBaseline='alphabetic'; tg2.fillStyle=col('--muted');
+  if(fileMode){tg2.fillText('0:00',L,h-6);tg2.textAlign='right';tg2.fillText(fmtT(F.buf.duration),L+pw,h-6);}
+  else if(TU.now){tg2.fillText('−10 s',L,h-6);tg2.textAlign='center';tg2.fillText('−5 s',L+pw/2,h-6);tg2.textAlign='right';tg2.fillText('now',L+pw,h-6);}
+  tg2.textAlign='left';
+  /* the pitch trace, broken at gaps */
+  tg2.save(); tg2.beginPath(); tg2.rect(L,T0-2,pw,ph+4); tg2.clip();
+  tg2.strokeStyle=col('--accent'); tg2.lineWidth=2; tg2.lineJoin='round'; tg2.beginPath();
+  let pen=false,prev=null;
+  for(const q of pts){
+    if(!Number.isFinite(q[1])){pen=false;prev=q;continue;}
+    const brk=!pen||Math.abs(q[1]-prev[1])>250||(q[2]&&q[2]-prev[2]>150);
+    brk?tg2.moveTo(q[0],Y(q[1])):tg2.lineTo(q[0],Y(q[1])); pen=true; prev=q;
+  }
+  tg2.stroke();
+  if(fileMode){
+    const x=L+filePos(F)/F.buf.duration*pw;
+    tg2.strokeStyle=col('--ink'); tg2.lineWidth=1.5; tg2.beginPath(); tg2.moveTo(x,T0); tg2.lineTo(x,T0+ph); tg2.stroke();
+    if(TU.cur){tg2.fillStyle=col('--sharp');tg2.beginPath();tg2.arc(x,Y(cents(TU.cur.f/TU.tonic)),4,0,7);tg2.fill();}
+  }
+  tg2.restore();
+  if(!pts.length||(F&&!F.track&&!TU.hist.length)){
+    tg2.fillStyle=col('--muted'); tg2.font='13px '+col('--body'); tg2.textAlign='center';
+    tg2.fillText(F&&!F.track?`Analysing ${F.name}…`:'Choose an input to see pitch over time.',L+pw/2,T0+ph/2);
+    tg2.textAlign='left';
+  }
+}
+addEventListener('resize',()=>{if(!TU.raf) drawTGraph();});
 
 /* =========================================================
    Boot
